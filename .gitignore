@@ -1,0 +1,11 @@
+# .gitignore raiz de Vendora
+# cliente/ y servicio/ tienen su propio .gitignore.
+
+# Variables de entorno y secretos (nunca se versionan)
+.env
+.env.*
+
+# IDE / sistema
+.idea/
+.vscode/
+.DS_Store
