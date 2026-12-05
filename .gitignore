@@ -4,6 +4,7 @@
 # Variables de entorno y secretos (nunca se versionan)
 .env
 .env.*
+!.env.example
 
 # IDE / sistema
 .idea/
