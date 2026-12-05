@@ -6,7 +6,7 @@
 # Las variables sensibles se leen de un archivo .env (no versionado).
 services: 
   vendora-back:
-    image: backend:v1.0
+    image: vendora-back:v1.0
     build: 
       context: ./servicio
     container_name: vendora-servicios
@@ -26,7 +26,7 @@ services:
       - vendora-net
 
   vendora-front:
-    image: frontend:v1.0
+    image: vendora-front:v1.0
     build:
       context: ./cliente
     container_name: vendora-cliente
