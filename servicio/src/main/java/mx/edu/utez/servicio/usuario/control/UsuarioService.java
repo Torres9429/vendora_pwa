@@ -8,6 +8,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import mx.edu.utez.servicio.auditoria.control.AuditoriaService;
 import mx.edu.utez.servicio.rol.model.Rol;
 import mx.edu.utez.servicio.rol.model.RolRepository;
 import mx.edu.utez.servicio.usuario.model.Usuario;
@@ -15,6 +16,7 @@ import mx.edu.utez.servicio.usuario.model.UsuarioDto;
 import mx.edu.utez.servicio.usuario.model.UsuarioRepository;
 import mx.edu.utez.servicio.utils.Message;
 import mx.edu.utez.servicio.utils.TypesResponse;
+import mx.edu.utez.servicio.utils.UsuarioActual;
 
 @Service
 public class UsuarioService {
@@ -22,12 +24,16 @@ public class UsuarioService {
     private final UsuarioRepository usuarioRepository;
     private final RolRepository rolRepository;
     private final PasswordEncoder passwordEncoder;
+    private final AuditoriaService auditoriaService;
+    private final UsuarioActual usuarioActual;
 
     public UsuarioService(UsuarioRepository usuarioRepository, RolRepository rolRepository,
-                          PasswordEncoder passwordEncoder) {
+                          PasswordEncoder passwordEncoder, AuditoriaService auditoriaService, UsuarioActual usuarioActual) {
         this.usuarioRepository = usuarioRepository;
         this.rolRepository = rolRepository;
         this.passwordEncoder = passwordEncoder;
+        this.auditoriaService = auditoriaService;
+        this.usuarioActual = usuarioActual;
     }
 
     @Transactional(readOnly = true)
@@ -66,6 +72,7 @@ public class UsuarioService {
         usuario.setContrasena(passwordEncoder.encode(dto.getContrasena()));
         usuario.setRol(rol.get());
         usuario = usuarioRepository.saveAndFlush(usuario);
+        auditoriaService.registrar(usuarioActual.obtener().orElse(null), "USUARIO_CREAR", "Usuario", usuario.getId(), usuario.getCorreo() + " (" + usuario.getRol().getNombre() + ")");
         return new ResponseEntity<>(new Message(usuario, "Usuario registrado", TypesResponse.SUCCESS), HttpStatus.CREATED);
     }
 
@@ -93,6 +100,7 @@ public class UsuarioService {
             usuario.setContrasena(passwordEncoder.encode(dto.getContrasena()));
         }
         usuario = usuarioRepository.saveAndFlush(usuario);
+        auditoriaService.registrar(usuarioActual.obtener().orElse(null), "USUARIO_ACTUALIZAR", "Usuario", usuario.getId(), usuario.getCorreo() + " (" + usuario.getRol().getNombre() + ")");
         return new ResponseEntity<>(new Message(usuario, "Usuario actualizado", TypesResponse.SUCCESS), HttpStatus.OK);
     }
 
@@ -104,8 +112,14 @@ public class UsuarioService {
             return new ResponseEntity<>(new Message("El usuario no existe", TypesResponse.ERROR), HttpStatus.NOT_FOUND);
         }
         Usuario usuario = optional.get();
+        Optional<Usuario> actual = usuarioActual.obtener();
+        // Evita que el administrador se quede fuera del sistema
+        if (actual.isPresent() && actual.get().getId().equals(usuario.getId())) {
+            return new ResponseEntity<>(new Message("No puedes desactivar tu propio usuario", TypesResponse.WARNING), HttpStatus.BAD_REQUEST);
+        }
         usuario.setEstado(!usuario.isEstado());
         usuario = usuarioRepository.saveAndFlush(usuario);
+        auditoriaService.registrar(actual.orElse(null), usuario.isEstado() ? "USUARIO_ACTIVAR" : "USUARIO_DESACTIVAR", "Usuario", usuario.getId(), usuario.getCorreo());
         String texto = usuario.isEstado() ? "Usuario activado" : "Usuario desactivado";
         return new ResponseEntity<>(new Message(usuario, texto, TypesResponse.SUCCESS), HttpStatus.OK);
     }

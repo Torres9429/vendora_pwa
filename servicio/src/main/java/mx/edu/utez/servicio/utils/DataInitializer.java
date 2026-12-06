@@ -10,13 +10,15 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import mx.edu.utez.servicio.parametro.model.Parametro;
+import mx.edu.utez.servicio.parametro.model.ParametroRepository;
 import mx.edu.utez.servicio.rol.model.Permiso;
 import mx.edu.utez.servicio.rol.model.PermisoRepository;
 import mx.edu.utez.servicio.rol.model.Rol;
 import mx.edu.utez.servicio.rol.model.RolRepository;
 
 /**
- * Carga los datos base al arrancar: permisos y roles con sus permisos.
+ * Carga los datos base al arrancar: permisos, roles con sus permisos y parametros generales.
  * Es idempotente: si los registros ya existen no los duplica (los permisos de cada rol se sincronizan).
  */
 @Component
@@ -73,12 +75,24 @@ public class DataInitializer implements CommandLineRunner {
             CASHIER, "Operaciones de venta y caja"
     );
 
+    // Parametros generales: clave -> {valor inicial, descripcion}. Si ya existen no se sobrescriben.
+    private static final Map<String, String[]> PARAMETROS = new LinkedHashMap<>();
+    static {
+        PARAMETROS.put("TIENDA_NOMBRE", new String[]{"Vendora", "Nombre de la tienda (ticket y encabezados)"});
+        PARAMETROS.put("TIENDA_DIRECCION", new String[]{"", "Direccion que aparece en el ticket"});
+        PARAMETROS.put("TIENDA_TELEFONO", new String[]{"", "Telefono que aparece en el ticket"});
+        PARAMETROS.put("TICKET_MENSAJE", new String[]{"Gracias por su compra", "Mensaje al pie del ticket"});
+    }
+
     private final PermisoRepository permisoRepository;
     private final RolRepository rolRepository;
+    private final ParametroRepository parametroRepository;
 
-    public DataInitializer(PermisoRepository permisoRepository, RolRepository rolRepository) {
+    public DataInitializer(PermisoRepository permisoRepository, RolRepository rolRepository,
+                           ParametroRepository parametroRepository) {
         this.permisoRepository = permisoRepository;
         this.rolRepository = rolRepository;
+        this.parametroRepository = parametroRepository;
     }
 
     @Override
@@ -86,6 +100,19 @@ public class DataInitializer implements CommandLineRunner {
     public void run(String... args) {
         Map<String, Permiso> permisos = cargarPermisos();
         cargarRoles(permisos);
+        cargarParametros();
+    }
+
+    private void cargarParametros() {
+        PARAMETROS.forEach((clave, datos) -> {
+            if (!parametroRepository.existsById(clave)) {
+                Parametro parametro = new Parametro();
+                parametro.setClave(clave);
+                parametro.setValor(datos[0]);
+                parametro.setDescripcion(datos[1]);
+                parametroRepository.save(parametro);
+            }
+        });
     }
 
     private Map<String, Permiso> cargarPermisos() {

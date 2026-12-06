@@ -1,5 +1,6 @@
 package mx.edu.utez.servicio.marca.control;
 
+import java.math.BigDecimal;
 import java.util.Optional;
 
 import org.springframework.http.HttpStatus;
@@ -7,19 +8,25 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import mx.edu.utez.servicio.auditoria.control.AuditoriaService;
 import mx.edu.utez.servicio.marca.model.Marca;
 import mx.edu.utez.servicio.marca.model.MarcaDto;
 import mx.edu.utez.servicio.marca.model.MarcaRepository;
 import mx.edu.utez.servicio.utils.Message;
 import mx.edu.utez.servicio.utils.TypesResponse;
+import mx.edu.utez.servicio.utils.UsuarioActual;
 
 @Service
 public class MarcaService {
 
     private final MarcaRepository marcaRepository;
+    private final AuditoriaService auditoriaService;
+    private final UsuarioActual usuarioActual;
 
-    public MarcaService(MarcaRepository marcaRepository) {
+    public MarcaService(MarcaRepository marcaRepository, AuditoriaService auditoriaService, UsuarioActual usuarioActual) {
         this.marcaRepository = marcaRepository;
+        this.auditoriaService = auditoriaService;
+        this.usuarioActual = usuarioActual;
     }
 
     @Transactional(readOnly = true)
@@ -64,8 +71,14 @@ public class MarcaService {
             return new ResponseEntity<>(new Message("Ya existe una marca con ese nombre", TypesResponse.WARNING), HttpStatus.CONFLICT);
         }
         Marca marca = optional.get();
+        BigDecimal comisionAnterior = marca.getPorcentajeComision();
         aplicarDatos(marca, dto);
         marca = marcaRepository.saveAndFlush(marca);
+        // El cambio de comision es sensible: se deja constancia
+        if (comisionAnterior.compareTo(marca.getPorcentajeComision()) != 0) {
+            auditoriaService.registrar(usuarioActual.obtener().orElse(null), "MARCA_COMISION", "Marca", marca.getId(),
+                    marca.getNombre() + ": " + comisionAnterior + "% -> " + marca.getPorcentajeComision() + "%");
+        }
         return new ResponseEntity<>(new Message(marca, "Marca actualizada", TypesResponse.SUCCESS), HttpStatus.OK);
     }
 

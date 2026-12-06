@@ -7,5 +7,10 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface SesionCajaRepository extends JpaRepository<SesionCaja, Long> {
     Optional<SesionCaja> findByUsuarioIdAndEstado(Long usuarioId, EstadoSesionCaja estado);
-    List<SesionCaja> findByEstado(EstadoSesionCaja estado);
+    boolean existsByTerminalIgnoreCaseAndEstado(String terminal, EstadoSesionCaja estado);
+    List<SesionCaja> findAllByOrderByFechaAperturaDesc();
+    List<SesionCaja> findByEstadoOrderByFechaAperturaDesc(EstadoSesionCaja estado);
+    List<SesionCaja> findByUsuarioIdOrderByFechaAperturaDesc(Long usuarioId);
+
+    long countByEstado(EstadoSesionCaja estado);
 }

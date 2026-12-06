@@ -17,6 +17,7 @@ services:
       DC_DB_NAME: ${ENV_DB_NAME}
       DC_DB_USER: ${ENV_DB_USER}
       DC_DB_PASS: ${ENV_DB_PASS}
+      DC_JWT_SECRET: ${ENV_JWT_SECRET}
 
 
 

@@ -3,6 +3,8 @@ package mx.edu.utez.servicio.caja.model;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -21,6 +23,8 @@ public class MovimientoCaja {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // La sesion ya viene en el resumen de caja; aqui no se repite
+    @JsonIgnore
     @ManyToOne(optional = false)
     @JoinColumn(name = "sesion_caja_id", nullable = false)
     private SesionCaja sesionCaja;
@@ -37,6 +41,7 @@ public class MovimientoCaja {
 
     @ManyToOne(optional = false)
     @JoinColumn(name = "usuario_id", nullable = false)
+    @JsonIgnoreProperties({"rol", "estado", "ultimoAcceso", "fechaCreacion", "ultimaActualizacion"})
     private Usuario usuario;
 
     @CreationTimestamp
