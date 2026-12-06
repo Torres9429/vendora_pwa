@@ -1,6 +1,12 @@
+import { CashRegisterView } from './components/CashRegisterView';
+import { BrandsView, CategoriesView } from './components/CatalogViews';
+import { InventoryView } from './components/InventoryView';
 import { LoginView } from './components/LoginView';
 import { ModuloPendiente } from './components/ModuloPendiente';
+import { ProductsView } from './components/ProductsView';
+import { SalesView } from './components/SalesView';
 import { Shell } from './components/Shell';
+import { UsersView } from './components/UsersView';
 import { VendoraProvider, useVendora } from './context/VendoraContext';
 
 function ActiveScreen() {
@@ -31,7 +37,23 @@ function ActiveScreen() {
   // Cada modulo se ira reemplazando por su vista real
   return (
     <Shell>
-      <ModuloPendiente id={activeModule} />
+      {activeModule === 'caja' ? (
+        <CashRegisterView />
+      ) : activeModule === 'ventas' ? (
+        <SalesView />
+      ) : activeModule === 'usuarios' ? (
+        <UsersView />
+      ) : activeModule === 'marcas' ? (
+        <BrandsView />
+      ) : activeModule === 'categorias' ? (
+        <CategoriesView />
+      ) : activeModule === 'productos' ? (
+        <ProductsView />
+      ) : activeModule === 'inventario' ? (
+        <InventoryView />
+      ) : (
+        <ModuloPendiente id={activeModule} />
+      )}
     </Shell>
   );
 }

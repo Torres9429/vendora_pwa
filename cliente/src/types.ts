@@ -42,3 +42,197 @@ export type ModuleId =
   | 'reportes'
   | 'configuracion'
   | 'auditoria';
+
+// ---------- Catalogo ----------
+export interface MarcaResumen {
+  id: number;
+  nombre: string;
+  porcentajeComision?: number;
+}
+
+export interface Producto {
+  id: number;
+  sku: string;
+  codigoBarras: string | null;
+  nombre: string;
+  descripcion: string | null;
+  precio: number;
+  stock: number;
+  stockMinimo: number;
+  imagenUrl: string | null;
+  estado: boolean;
+  marca: MarcaResumen;
+  categoria: { id: number; nombre: string };
+}
+
+// ---------- Caja ----------
+export interface UsuarioResumen {
+  id: number;
+  nombre: string;
+  apellidos: string;
+  correo: string;
+}
+
+export type EstadoSesionCaja = 'ABIERTA' | 'CERRADA';
+export type TipoMovimientoCaja = 'INGRESO' | 'EGRESO';
+
+export interface SesionCaja {
+  id: number;
+  terminal: string;
+  fechaApertura: string;
+  montoInicial: number;
+  fechaCierre: string | null;
+  montoEsperado: number | null;
+  montoContado: number | null;
+  diferencia: number | null;
+  observaciones: string | null;
+  estado: EstadoSesionCaja;
+  usuario: UsuarioResumen;
+}
+
+export interface MovimientoCaja {
+  id: number;
+  tipo: TipoMovimientoCaja;
+  monto: number;
+  motivo: string;
+  fecha: string;
+  usuario: UsuarioResumen;
+}
+
+export interface ResumenCaja {
+  sesion: SesionCaja;
+  movimientos: MovimientoCaja[];
+  numeroVentas: number;
+  ventasEfectivo: number;
+  ventasTarjeta: number;
+  ventasTransferencia: number;
+  totalIngresos: number;
+  totalEgresos: number;
+  efectivoEsperado: number;
+}
+
+// ---------- Ventas ----------
+export type MetodoPago = 'EFECTIVO' | 'TARJETA' | 'TRANSFERENCIA';
+export type EstadoVenta = 'COMPLETADA' | 'CANCELADA';
+
+export interface DetalleVenta {
+  id: number;
+  producto: { id: number; sku: string; codigoBarras: string | null; nombre: string };
+  marca: { id: number; nombre: string };
+  nombreProducto: string;
+  cantidad: number;
+  precioUnitario: number;
+  importe: number;
+  porcentajeComision: number;
+  montoComision: number;
+  montoMarca: number;
+}
+
+export interface Venta {
+  id: number;
+  idOperacion: string;
+  folio: string;
+  sesionCaja: { id: number; terminal: string };
+  usuario: UsuarioResumen;
+  total: number;
+  comisionTotal: number;
+  metodoPago: MetodoPago;
+  montoRecibido: number | null;
+  cambio: number | null;
+  estado: EstadoVenta;
+  origen: 'EN_LINEA' | 'SIN_CONEXION';
+  fechaCliente: string | null;
+  fechaCreacion: string;
+  motivoCancelacion: string | null;
+  fechaCancelacion: string | null;
+  detalles: DetalleVenta[];
+}
+
+export interface NuevaVenta {
+  idOperacion: string;
+  metodoPago: MetodoPago;
+  montoRecibido?: number;
+  detalles: { productoId: number; cantidad: number }[];
+}
+
+// ---------- Usuarios ----------
+export interface Permiso {
+  id: number;
+  clave: string;
+  descripcion: string;
+}
+
+export interface Rol {
+  id: number;
+  nombre: RolNombre;
+  descripcion: string;
+  permisos: Permiso[];
+}
+
+export interface Usuario {
+  id: number;
+  nombre: string;
+  apellidos: string;
+  correo: string;
+  estado: boolean;
+  rol: Rol;
+  ultimoAcceso: string | null;
+  fechaCreacion: string;
+}
+
+export interface UsuarioForm {
+  id?: number;
+  nombre: string;
+  apellidos: string;
+  correo: string;
+  // Vacia al editar = no se cambia
+  contrasena: string;
+  rolId: number;
+}
+
+// ---------- Catalogos e inventario ----------
+export interface Marca {
+  id: number;
+  nombre: string;
+  descripcion: string | null;
+  contacto: string | null;
+  correo: string | null;
+  telefono: string | null;
+  porcentajeComision: number;
+  estado: boolean;
+}
+
+export interface Categoria {
+  id: number;
+  nombre: string;
+  descripcion: string | null;
+  estado: boolean;
+}
+
+export interface ProductoForm {
+  id?: number;
+  sku: string;
+  codigoBarras: string;
+  nombre: string;
+  descripcion: string;
+  precio: number;
+  stockMinimo: number;
+  imagenUrl: string;
+  marcaId: number;
+  categoriaId: number;
+}
+
+export type TipoMovimientoInventario = 'ENTRADA' | 'SALIDA' | 'AJUSTE' | 'VENTA' | 'CANCELACION_VENTA';
+
+export interface MovimientoInventario {
+  id: number;
+  producto: { id: number; sku: string; nombre: string };
+  tipo: TipoMovimientoInventario;
+  cantidad: number;
+  stockResultante: number;
+  motivo: string | null;
+  referenciaTipo: string | null;
+  referenciaId: number | null;
+  usuario: { id: number; nombre: string; apellidos: string } | null;
+  fecha: string;
+}

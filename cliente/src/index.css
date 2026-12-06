@@ -42,3 +42,22 @@
   outline: 3px solid color-mix(in srgb, var(--color-primary), transparent 40%);
   outline-offset: 2px;
 }
+
+/* Impresion del ticket: solo se imprime .zona-impresion */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .zona-impresion,
+  .zona-impresion * {
+    visibility: visible;
+  }
+  .zona-impresion {
+    position: absolute;
+    inset: 0;
+    padding: 12px;
+  }
+  .no-imprimir {
+    display: none !important;
+  }
+}

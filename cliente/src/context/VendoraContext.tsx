@@ -17,6 +17,8 @@ interface VendoraContextValue {
   // true mientras se revisa si hay un token guardado al abrir la app
   cargandoSesion: boolean;
   nombreTienda: string;
+  // Parametros generales (clave -> valor), p. ej. datos del ticket
+  parametros: Record<string, string>;
   login: (correo: string, contrasena: string) => Promise<void>;
   logout: (mensaje?: string) => void;
   tienePermiso: (...permisos: string[]) => boolean;
@@ -32,7 +34,7 @@ export function VendoraProvider({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<SesionUsuario | null>(null);
   // Solo hay algo que revisar si quedo un token guardado
   const [cargandoSesion, setCargandoSesion] = useState(() => !!tokenStorage.get());
-  const [nombreTienda, setNombreTienda] = useState('Vendora');
+  const [parametros, setParametros] = useState<Record<string, string>>({});
   const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
   const [toast, setToast] = useState<Toast | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
@@ -49,8 +51,7 @@ export function VendoraProvider({ children }: { children: ReactNode }) {
     setActiveModule(modulosPermitidos(sesion.permisos)[0]?.id ?? 'dashboard');
     try {
       const { result } = await authApi.parametros();
-      const nombre = result.find((p) => p.clave === 'TIENDA_NOMBRE')?.valor;
-      if (nombre) setNombreTienda(nombre);
+      setParametros(Object.fromEntries(result.map((p) => [p.clave, p.valor])));
     } catch {
       // El nombre de la tienda es decorativo; si falla se queda "Vendora"
     }
@@ -95,11 +96,14 @@ export function VendoraProvider({ children }: { children: ReactNode }) {
     [usuario],
   );
 
+  const nombreTienda = parametros.TIENDA_NOMBRE || 'Vendora';
+
   const value = useMemo(
     () => ({
       usuario,
       cargandoSesion,
       nombreTienda,
+      parametros,
       login,
       logout,
       tienePermiso,
@@ -108,7 +112,7 @@ export function VendoraProvider({ children }: { children: ReactNode }) {
       toast,
       mostrarToast,
     }),
-    [usuario, cargandoSesion, nombreTienda, login, logout, tienePermiso, activeModule, toast, mostrarToast],
+    [usuario, cargandoSesion, nombreTienda, parametros, login, logout, tienePermiso, activeModule, toast, mostrarToast],
   );
 
   return <VendoraContext.Provider value={value}>{children}</VendoraContext.Provider>;
