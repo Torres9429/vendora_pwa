@@ -9,8 +9,11 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -38,6 +41,30 @@ public class ValidationExceptionHandler {
         return new ResponseEntity<>(
                 new Message("El cuerpo de la peticion no tiene un formato valido", TypesResponse.ERROR),
                 HttpStatus.BAD_REQUEST);
+    }
+
+    // Parametro de ruta o query con tipo incorrecto (ej. /ventas/abc o una fecha mal escrita)
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Message> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+        return new ResponseEntity<>(
+                new Message("El valor de '" + ex.getName() + "' no es valido", TypesResponse.ERROR),
+                HttpStatus.BAD_REQUEST);
+    }
+
+    // Falta un parametro obligatorio en la URL
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<Message> handleMissingParam(MissingServletRequestParameterException ex) {
+        return new ResponseEntity<>(
+                new Message("Falta el parametro " + ex.getParameterName(), TypesResponse.ERROR),
+                HttpStatus.BAD_REQUEST);
+    }
+
+    // Dos operaciones modificaron el mismo registro a la vez (ej. stock de un producto, @Version)
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<Message> handleOptimisticLock(ObjectOptimisticLockingFailureException ex) {
+        return new ResponseEntity<>(
+                new Message("El registro fue modificado por otra operacion, intenta de nuevo", TypesResponse.WARNING),
+                HttpStatus.CONFLICT);
     }
 
     // Violaciones de UNIQUE / FK que no se validaron antes en el service

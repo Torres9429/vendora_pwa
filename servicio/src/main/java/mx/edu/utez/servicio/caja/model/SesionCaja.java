@@ -3,6 +3,7 @@ package mx.edu.utez.servicio.caja.model;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -20,8 +21,10 @@ public class SesionCaja {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Solo se expone el nombre del cajero
     @ManyToOne(optional = false)
     @JoinColumn(name = "usuario_id", nullable = false)
+    @JsonIgnoreProperties({"rol", "estado", "ultimoAcceso", "fechaCreacion", "ultimaActualizacion"})
     private Usuario usuario;
 
     // Identificador de la terminal fisica (ej. CAJA-1)

@@ -2,6 +2,7 @@ package mx.edu.utez.servicio.venta.model;
 
 import java.time.LocalDateTime;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -22,10 +23,12 @@ public class ConflictoStock {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @JsonIgnoreProperties({"producto", "marca"})
     @ManyToOne(optional = false)
     @JoinColumn(name = "detalle_venta_id", nullable = false)
     private DetalleVenta detalleVenta;
 
+    @JsonIgnoreProperties({"descripcion", "precio", "stockMinimo", "imagenUrl", "estado", "marca", "categoria", "version", "fechaCreacion", "ultimaActualizacion"})
     @ManyToOne(optional = false)
     @JoinColumn(name = "producto_id", nullable = false)
     private Producto producto;
@@ -43,6 +46,7 @@ public class ConflictoStock {
     @Column(name = "nota_resolucion", columnDefinition = "VARCHAR(255)")
     private String notaResolucion;
 
+    @JsonIgnoreProperties({"rol", "estado", "ultimoAcceso", "fechaCreacion", "ultimaActualizacion"})
     @ManyToOne
     @JoinColumn(name = "resuelto_por_id")
     private Usuario resueltoPor;

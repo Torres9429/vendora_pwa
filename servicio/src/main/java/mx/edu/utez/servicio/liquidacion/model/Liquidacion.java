@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -13,6 +14,8 @@ import lombok.Setter;
 import mx.edu.utez.servicio.marca.model.Marca;
 import mx.edu.utez.servicio.usuario.model.Usuario;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
 
 // Pago a una marca por las ventas de un periodo
 @Entity
@@ -56,6 +59,7 @@ public class Liquidacion {
     @Column(name = "referencia_pago", columnDefinition = "VARCHAR(100)")
     private String referenciaPago;
 
+    @JsonIgnoreProperties({"rol", "estado", "ultimoAcceso", "fechaCreacion", "ultimaActualizacion"})
     @ManyToOne(optional = false)
     @JoinColumn(name = "creado_por_id", nullable = false)
     private Usuario creadoPor;
@@ -64,7 +68,9 @@ public class Liquidacion {
     @Column(name = "fecha_creacion", updatable = false)
     private LocalDateTime fechaCreacion;
 
-    @OneToMany(mappedBy = "liquidacion", cascade = CascadeType.ALL, orphanRemoval = true)
+    // Siempre se devuelven con la venta/liquidacion; SUBSELECT los carga en una segunda consulta (sin joins multiples)
+    @OneToMany(mappedBy = "liquidacion", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @Fetch(FetchMode.SUBSELECT)
     private List<DetalleLiquidacion> detalles = new ArrayList<>();
 
     public void agregarDetalle(DetalleLiquidacion detalle) {

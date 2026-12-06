@@ -2,6 +2,7 @@ package mx.edu.utez.servicio.inventario.model;
 
 import java.time.LocalDateTime;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -48,8 +49,10 @@ public class MovimientoInventario {
     @Column(name = "referencia_id")
     private Long referenciaId;
 
+    // Solo se expone el nombre de quien registro el movimiento
     @ManyToOne
     @JoinColumn(name = "usuario_id")
+    @JsonIgnoreProperties({"rol", "estado", "ultimoAcceso", "fechaCreacion", "ultimaActualizacion"})
     private Usuario usuario;
 
     @CreationTimestamp

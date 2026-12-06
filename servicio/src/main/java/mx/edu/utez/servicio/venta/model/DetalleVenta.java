@@ -3,6 +3,7 @@ package mx.edu.utez.servicio.venta.model;
 import java.math.BigDecimal;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -29,11 +30,13 @@ public class DetalleVenta {
     @JoinColumn(name = "venta_id", nullable = false)
     private Venta venta;
 
+    @JsonIgnoreProperties({"descripcion", "precio", "stock", "stockMinimo", "imagenUrl", "estado", "marca", "categoria", "version", "fechaCreacion", "ultimaActualizacion"})
     @ManyToOne(optional = false)
     @JoinColumn(name = "producto_id", nullable = false)
     private Producto producto;
 
     // Marca del producto al momento de la venta
+    @JsonIgnoreProperties({"descripcion", "contacto", "correo", "telefono", "porcentajeComision", "estado", "fechaCreacion", "ultimaActualizacion"})
     @ManyToOne(optional = false)
     @JoinColumn(name = "marca_id", nullable = false)
     private Marca marca;

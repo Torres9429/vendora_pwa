@@ -6,7 +6,7 @@
 # Las variables sensibles se leen de un archivo .env (no versionado).
 services: 
   vendora-back:
-    image: backend:v1.0
+    image: vendora-back:v1.0
     build: 
       context: ./servicio
     container_name: vendora-servicios
@@ -17,6 +17,7 @@ services:
       DC_DB_NAME: ${ENV_DB_NAME}
       DC_DB_USER: ${ENV_DB_USER}
       DC_DB_PASS: ${ENV_DB_PASS}
+      DC_JWT_SECRET: ${ENV_JWT_SECRET}
 
 
 
@@ -26,7 +27,7 @@ services:
       - vendora-net
 
   vendora-front:
-    image: frontend:v1.0
+    image: vendora-front:v1.0
     build:
       context: ./cliente
     container_name: vendora-cliente

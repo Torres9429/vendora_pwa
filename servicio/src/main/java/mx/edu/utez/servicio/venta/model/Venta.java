@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -12,6 +13,8 @@ import lombok.Setter;
 import mx.edu.utez.servicio.caja.model.SesionCaja;
 import mx.edu.utez.servicio.usuario.model.Usuario;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
 
 // Venta de la caja centralizada. Puede incluir productos de varias marcas.
 @Entity
@@ -33,10 +36,12 @@ public class Venta {
     @Column(name = "folio", columnDefinition = "VARCHAR(30)", nullable = false, unique = true)
     private String folio;
 
+    @JsonIgnoreProperties({"usuario", "fechaApertura", "montoInicial", "fechaCierre", "montoEsperado", "montoContado", "diferencia", "observaciones", "estado"})
     @ManyToOne(optional = false)
     @JoinColumn(name = "sesion_caja_id", nullable = false)
     private SesionCaja sesionCaja;
 
+    @JsonIgnoreProperties({"rol", "estado", "ultimoAcceso", "fechaCreacion", "ultimaActualizacion"})
     @ManyToOne(optional = false)
     @JoinColumn(name = "usuario_id", nullable = false)
     private Usuario usuario;
@@ -73,11 +78,20 @@ public class Venta {
     @Column(name = "fecha_sincronizacion")
     private LocalDateTime fechaSincronizacion;
 
+    // Solo cuando la venta se cancela (la cancelacion devuelve el stock)
+    @Column(name = "motivo_cancelacion", columnDefinition = "VARCHAR(255)")
+    private String motivoCancelacion;
+
+    @Column(name = "fecha_cancelacion")
+    private LocalDateTime fechaCancelacion;
+
     @CreationTimestamp
     @Column(name = "fecha_creacion", updatable = false)
     private LocalDateTime fechaCreacion;
 
-    @OneToMany(mappedBy = "venta", cascade = CascadeType.ALL, orphanRemoval = true)
+    // Siempre se devuelven con la venta/liquidacion; SUBSELECT los carga en una segunda consulta (sin joins multiples)
+    @OneToMany(mappedBy = "venta", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @Fetch(FetchMode.SUBSELECT)
     private List<DetalleVenta> detalles = new ArrayList<>();
 
     public void agregarDetalle(DetalleVenta detalle) {
