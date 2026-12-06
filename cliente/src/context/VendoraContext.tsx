@@ -1,0 +1,122 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { authApi } from '../api/auth';
+import { alExpirarSesion, tokenStorage } from '../api/http';
+import { modulosPermitidos } from '../config/modules';
+import type { ModuleId, SesionUsuario } from '../types';
+
+export type TipoToast = 'exito' | 'error' | 'aviso';
+
+interface Toast {
+  mensaje: string;
+  tipo: TipoToast;
+}
+
+interface VendoraContextValue {
+  usuario: SesionUsuario | null;
+  // true mientras se revisa si hay un token guardado al abrir la app
+  cargandoSesion: boolean;
+  nombreTienda: string;
+  login: (correo: string, contrasena: string) => Promise<void>;
+  logout: (mensaje?: string) => void;
+  tienePermiso: (...permisos: string[]) => boolean;
+  activeModule: ModuleId;
+  setActiveModule: (id: ModuleId) => void;
+  toast: Toast | null;
+  mostrarToast: (mensaje: string, tipo?: TipoToast) => void;
+}
+
+const VendoraContext = createContext<VendoraContextValue | null>(null);
+
+export function VendoraProvider({ children }: { children: ReactNode }) {
+  const [usuario, setUsuario] = useState<SesionUsuario | null>(null);
+  // Solo hay algo que revisar si quedo un token guardado
+  const [cargandoSesion, setCargandoSesion] = useState(() => !!tokenStorage.get());
+  const [nombreTienda, setNombreTienda] = useState('Vendora');
+  const [activeModule, setActiveModule] = useState<ModuleId>('dashboard');
+  const [toast, setToast] = useState<Toast | null>(null);
+  const toastTimer = useRef<number | undefined>(undefined);
+
+  const mostrarToast = useCallback((mensaje: string, tipo: TipoToast = 'exito') => {
+    setToast({ mensaje, tipo });
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 3500);
+  }, []);
+
+  const iniciarSesion = useCallback(async (sesion: SesionUsuario) => {
+    setUsuario(sesion);
+    // Primer modulo al que tiene acceso (el cajero entra directo a Caja)
+    setActiveModule(modulosPermitidos(sesion.permisos)[0]?.id ?? 'dashboard');
+    try {
+      const { result } = await authApi.parametros();
+      const nombre = result.find((p) => p.clave === 'TIENDA_NOMBRE')?.valor;
+      if (nombre) setNombreTienda(nombre);
+    } catch {
+      // El nombre de la tienda es decorativo; si falla se queda "Vendora"
+    }
+  }, []);
+
+  const logout = useCallback(
+    (mensaje?: string) => {
+      tokenStorage.clear();
+      setUsuario(null);
+      if (mensaje) mostrarToast(mensaje, 'aviso');
+    },
+    [mostrarToast],
+  );
+
+  // Si el backend responde 401 con token (expirado o usuario desactivado) se cierra la sesion
+  useEffect(() => {
+    alExpirarSesion(() => logout('Tu sesion expiro, vuelve a iniciar sesion'));
+  }, [logout]);
+
+  // Al abrir la app recupera la sesion guardada
+  useEffect(() => {
+    if (!tokenStorage.get()) return;
+    authApi
+      .perfil()
+      .then(({ result }) => iniciarSesion(result))
+      .catch(() => tokenStorage.clear())
+      .finally(() => setCargandoSesion(false));
+  }, [iniciarSesion]);
+
+  const login = useCallback(
+    async (correo: string, contrasena: string) => {
+      const { result, text } = await authApi.login(correo, contrasena);
+      if (result.token) tokenStorage.set(result.token);
+      await iniciarSesion(result);
+      mostrarToast(text);
+    },
+    [iniciarSesion, mostrarToast],
+  );
+
+  const tienePermiso = useCallback(
+    (...permisos: string[]) => !!usuario && permisos.some((p) => usuario.permisos.includes(p)),
+    [usuario],
+  );
+
+  const value = useMemo(
+    () => ({
+      usuario,
+      cargandoSesion,
+      nombreTienda,
+      login,
+      logout,
+      tienePermiso,
+      activeModule,
+      setActiveModule,
+      toast,
+      mostrarToast,
+    }),
+    [usuario, cargandoSesion, nombreTienda, login, logout, tienePermiso, activeModule, toast, mostrarToast],
+  );
+
+  return <VendoraContext.Provider value={value}>{children}</VendoraContext.Provider>;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useVendora(): VendoraContextValue {
+  const ctx = useContext(VendoraContext);
+  if (!ctx) throw new Error('useVendora debe usarse dentro de VendoraProvider');
+  return ctx;
+}
