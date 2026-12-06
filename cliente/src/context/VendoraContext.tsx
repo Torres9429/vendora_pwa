@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { authApi } from '../api/auth';
-import { alExpirarSesion, tokenStorage } from '../api/http';
+import { ApiError, alExpirarSesion, tokenStorage } from '../api/http';
 import { modulosPermitidos } from '../config/modules';
 import type { ModuleId, SesionUsuario } from '../types';
 
@@ -19,6 +19,8 @@ interface VendoraContextValue {
   nombreTienda: string;
   // Parametros generales (clave -> valor), p. ej. datos del ticket
   parametros: Record<string, string>;
+  // Vuelve a leer los parametros (despues de editarlos en Configuracion)
+  recargarParametros: () => Promise<void>;
   login: (correo: string, contrasena: string) => Promise<void>;
   logout: (mensaje?: string) => void;
   tienePermiso: (...permisos: string[]) => boolean;
@@ -45,10 +47,7 @@ export function VendoraProvider({ children }: { children: ReactNode }) {
     toastTimer.current = window.setTimeout(() => setToast(null), 3500);
   }, []);
 
-  const iniciarSesion = useCallback(async (sesion: SesionUsuario) => {
-    setUsuario(sesion);
-    // Primer modulo al que tiene acceso (el cajero entra directo a Caja)
-    setActiveModule(modulosPermitidos(sesion.permisos)[0]?.id ?? 'dashboard');
+  const recargarParametros = useCallback(async () => {
     try {
       const { result } = await authApi.parametros();
       setParametros(Object.fromEntries(result.map((p) => [p.clave, p.valor])));
@@ -57,9 +56,21 @@ export function VendoraProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const iniciarSesion = useCallback(
+    async (sesion: SesionUsuario) => {
+      setUsuario(sesion);
+      // Primer modulo al que tiene acceso (el cajero entra directo a Caja)
+      setActiveModule(modulosPermitidos(sesion.permisos)[0]?.id ?? 'dashboard');
+      await recargarParametros();
+    },
+    [recargarParametros],
+  );
+
   const logout = useCallback(
     (mensaje?: string) => {
       tokenStorage.clear();
+      // Las consultas guardadas para usar sin conexion son del usuario que sale
+      if ('caches' in window) caches.delete('vendora-api').catch(() => undefined);
       setUsuario(null);
       if (mensaje) mostrarToast(mensaje, 'aviso');
     },
@@ -77,7 +88,10 @@ export function VendoraProvider({ children }: { children: ReactNode }) {
     authApi
       .perfil()
       .then(({ result }) => iniciarSesion(result))
-      .catch(() => tokenStorage.clear())
+      // Sin conexion (y sin copia guardada) se conserva el token para reintentar despues
+      .catch((err) => {
+        if (!(err instanceof ApiError && err.status === 0)) tokenStorage.clear();
+      })
       .finally(() => setCargandoSesion(false));
   }, [iniciarSesion]);
 
@@ -104,6 +118,7 @@ export function VendoraProvider({ children }: { children: ReactNode }) {
       cargandoSesion,
       nombreTienda,
       parametros,
+      recargarParametros,
       login,
       logout,
       tienePermiso,
@@ -112,7 +127,7 @@ export function VendoraProvider({ children }: { children: ReactNode }) {
       toast,
       mostrarToast,
     }),
-    [usuario, cargandoSesion, nombreTienda, parametros, login, logout, tienePermiso, activeModule, toast, mostrarToast],
+    [usuario, cargandoSesion, nombreTienda, parametros, recargarParametros, login, logout, tienePermiso, activeModule, toast, mostrarToast],
   );
 
   return <VendoraContext.Provider value={value}>{children}</VendoraContext.Provider>;

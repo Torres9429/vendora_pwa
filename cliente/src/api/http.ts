@@ -21,6 +21,11 @@ export class ApiError extends Error {
   }
 }
 
+// Sin red, o el proxy no alcanza al backend (Nginx responde 502/503/504)
+export function esSinServidor(err: unknown): boolean {
+  return err instanceof ApiError && [0, 502, 503, 504].includes(err.status);
+}
+
 let onSesionExpirada: (() => void) | null = null;
 
 export const tokenStorage = {

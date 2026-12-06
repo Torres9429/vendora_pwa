@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import { cajaApi } from '../api/caja';
-import { ApiError } from '../api/http';
+import { ApiError, esSinServidor } from '../api/http';
 import { productosApi, ventasApi } from '../api/ventas';
 import { useVendora } from '../context/VendoraContext';
-import type { MetodoPago, Producto, SesionCaja, Venta } from '../types';
-import { METODO_PAGO_ETIQUETA, downloadCSV, fechaLocalISO, formatFecha, formatMXN } from '../utils/format';
+import { useEnLinea } from '../hooks/useEnLinea';
+import { useVentasPendientes } from '../hooks/useVentasPendientes';
+import { EVENTO_SINCRONIZADAS } from '../offline/sincronizacion';
+import { guardarVentaPendiente, quitarVentasPendientes } from '../offline/ventasPendientes';
+import type { VentaPendiente } from '../offline/ventasPendientes';
+import type { MetodoPago, NuevaVenta, Producto, SesionCaja, Venta } from '../types';
+import { METODO_PAGO_ETIQUETA, downloadCSV, fechaHoraLocalISO, fechaLocalISO, formatFecha, formatMXN } from '../utils/format';
 import { Modal, botonAcento, botonSecundario, inputClass } from './Modal';
 
 const METODOS: MetodoPago[] = ['EFECTIVO', 'TARJETA', 'TRANSFERENCIA'];
@@ -36,6 +41,13 @@ export function SalesView() {
 
   useEffect(() => {
     cargar();
+  }, [cargar]);
+
+  // Al sincronizar ventas hechas sin conexion ya tienen folio: se recarga la lista
+  useEffect(() => {
+    const alSincronizar = () => cargar();
+    window.addEventListener(EVENTO_SINCRONIZADAS, alSincronizar);
+    return () => window.removeEventListener(EVENTO_SINCRONIZADAS, alSincronizar);
   }, [cargar]);
 
   const filtradas = useMemo(
@@ -101,6 +113,8 @@ export function SalesView() {
           )}
         </div>
       </div>
+
+      <VentasSinSincronizar onVer={setDetalle} />
 
       <div className="bg-surface-container-lowest border border-outline-variant rounded-md overflow-x-auto">
         {ventas === null ? (
@@ -172,9 +186,76 @@ export function SalesView() {
       )}
       {posAbierto && (
         <ModalPos onCerrar={() => setPosAbierto(false)}
-          onVendida={(v) => { setPosAbierto(false); setDetalle(v); cargar(); }} />
+          onVendida={(v) => { setPosAbierto(false); setDetalle(v); if (v.id !== 0) cargar(); }} />
       )}
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Ventas cobradas sin conexion que aun no llegan al servidor
+// ---------------------------------------------------------------------------
+
+function VentasSinSincronizar({ onVer }: { onVer: (v: Venta) => void }) {
+  const { ventas, sincronizando } = useVentasPendientes();
+  if (ventas.length === 0) return null;
+
+  const descartar = (v: VentaPendiente) => {
+    if (!window.confirm(`¿Descartar la venta ${v.ticket.folio} por ${formatMXN(v.ticket.total)}? No se registrará en el sistema ni en el corte de caja.`)) return;
+    quitarVentasPendientes([v.idOperacion]);
+  };
+
+  return (
+    <section className="bg-surface-container-lowest border border-warning rounded-md overflow-x-auto">
+      <div className="px-gutter-lg py-gutter-md border-b border-outline-variant flex flex-wrap items-center gap-2">
+        <span className="material-symbols-outlined text-[20px] text-warning" aria-hidden="true">cloud_upload</span>
+        <h2 className="font-headline text-headline-sm text-on-surface">Ventas sin sincronizar ({ventas.length})</h2>
+        <p className="w-full font-body text-body-sm text-on-surface-variant">
+          {sincronizando
+            ? 'Enviando al servidor…'
+            : 'Se cobraron sin conexión y se guardaron en este dispositivo. Se envían solas al volver la conexión; también puedes usar el botón del encabezado.'}
+        </p>
+      </div>
+      <table className="w-full text-left border-collapse">
+        <thead>
+          <tr className="border-b border-outline-variant bg-surface-container-low">
+            <th className="px-gutter-lg py-2 font-label text-label-md text-on-surface-variant">Folio provisional</th>
+            <th className="px-gutter-md py-2 font-label text-label-md text-on-surface-variant">Cobrada</th>
+            <th className="px-gutter-md py-2 font-label text-label-md text-on-surface-variant">Estado</th>
+            <th className="px-gutter-md py-2 font-label text-label-md text-on-surface-variant text-right">Total</th>
+            <th className="px-gutter-lg py-2 font-label text-label-md text-on-surface-variant text-right">Acción</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-outline-variant">
+          {ventas.map((v) => (
+            <tr key={v.idOperacion}>
+              <td className="px-gutter-lg py-2 font-mono text-mono-md text-secondary">{v.ticket.folio}</td>
+              <td className="px-gutter-md py-2 font-body text-body-sm text-on-surface-variant tabular-nums">
+                {formatFecha(v.fechaCliente)} · {METODO_PAGO_ETIQUETA[v.metodoPago]}
+              </td>
+              <td className="px-gutter-md py-2 font-body text-body-sm">
+                {v.error
+                  ? <span className="text-error">Rechazada: {v.error}</span>
+                  : <span className="text-on-surface-variant">Pendiente de envío</span>}
+              </td>
+              <td className="px-gutter-md py-2 text-right font-mono text-mono-md font-semibold tabular-nums">{formatMXN(v.ticket.total)}</td>
+              <td className="px-gutter-lg py-2 text-right whitespace-nowrap">
+                <button type="button" onClick={() => onVer(v.ticket)}
+                  className="min-h-[34px] px-3 rounded border border-outline-variant hover:bg-surface-container-low font-label text-label-sm cursor-pointer">
+                  Ver ticket
+                </button>
+                {v.error && (
+                  <button type="button" onClick={() => descartar(v)}
+                    className="ml-2 min-h-[34px] px-3 rounded border border-error text-error hover:bg-error-container font-label text-label-sm cursor-pointer">
+                    Descartar
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   );
 }
 
@@ -191,7 +272,9 @@ function ModalDesglose({ venta, onCerrar, onCancelada }: {
   const [error, setError] = useState('');
   const [enviando, setEnviando] = useState(false);
 
-  const puedeCancelar = venta.estado === 'COMPLETADA' && tienePermiso('VENTAS_CANCELAR');
+  // Una venta sin conexion (id 0) aun no existe en el servidor
+  const pendiente = venta.id === 0;
+  const puedeCancelar = !pendiente && venta.estado === 'COMPLETADA' && tienePermiso('VENTAS_CANCELAR');
 
   const confirmarCancelacion = async (e: FormEvent) => {
     e.preventDefault();
@@ -216,6 +299,12 @@ function ModalDesglose({ venta, onCerrar, onCancelada }: {
     <Modal titulo={`Ticket ${venta.folio}`} subtitulo={formatFecha(venta.fechaCreacion)} onCerrar={onCerrar} ancho="max-w-lg">
       <div className="p-6 flex flex-col gap-4">
         <TicketVenta venta={venta} />
+
+        {pendiente && (
+          <div className="rounded border border-warning bg-warning-container text-on-warning-container p-3 font-body text-body-sm no-imprimir">
+            Venta cobrada sin conexión. El folio definitivo se asigna al sincronizarla con el servidor.
+          </div>
+        )}
 
         {venta.estado === 'CANCELADA' && (
           <div className="rounded border border-error bg-error-container text-on-error-container p-3 font-body text-body-sm">
@@ -322,8 +411,12 @@ interface LineaCarrito {
   cantidad: number;
 }
 
+const redondear = (n: number) => Math.round(n * 100) / 100;
+
 function ModalPos({ onCerrar, onVendida }: { onCerrar: () => void; onVendida: (v: Venta) => void }) {
-  const { mostrarToast } = useVendora();
+  const { usuario, mostrarToast } = useVendora();
+  const { ventas: pendientes } = useVentasPendientes();
+  const enLinea = useEnLinea();
   const [productos, setProductos] = useState<Producto[] | null>(null);
   const [sesion, setSesion] = useState<SesionCaja | null>(null);
   const [busqueda, setBusqueda] = useState('');
@@ -339,7 +432,7 @@ function ModalPos({ onCerrar, onVendida }: { onCerrar: () => void; onVendida: (v
     () =>
       productosApi
         .activos()
-        .then(({ result }) => setProductos(result.filter((p) => p.stock > 0)))
+        .then(({ result }) => setProductos(result))
         .catch((err: Error) => {
           mostrarToast(err.message, 'error');
           setProductos([]);
@@ -355,9 +448,22 @@ function ModalPos({ onCerrar, onVendida }: { onCerrar: () => void; onVendida: (v
       .catch(() => setSesion(null));
   }, [cargarProductos]);
 
+  // Al sincronizar, el stock del servidor ya incluye esas ventas
+  useEffect(() => {
+    window.addEventListener(EVENTO_SINCRONIZADAS, cargarProductos);
+    return () => window.removeEventListener(EVENTO_SINCRONIZADAS, cargarProductos);
+  }, [cargarProductos]);
+
+  // Existencias descontando lo vendido sin conexion que el servidor aun no conoce
+  const disponibles = useMemo(() => {
+    const apartadas = new Map<number, number>();
+    pendientes.forEach((v) => v.detalles.forEach((d) => apartadas.set(d.productoId, (apartadas.get(d.productoId) ?? 0) + d.cantidad)));
+    return (productos ?? []).map((p) => ({ ...p, stock: p.stock - (apartadas.get(p.id) ?? 0) })).filter((p) => p.stock > 0);
+  }, [productos, pendientes]);
+
   const resultados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
-    const lista = productos ?? [];
+    const lista = disponibles;
     if (!q) return lista;
     return lista.filter(
       (p) =>
@@ -366,7 +472,7 @@ function ModalPos({ onCerrar, onVendida }: { onCerrar: () => void; onVendida: (v
         (p.codigoBarras ?? '').toLowerCase().includes(q) ||
         p.marca.nombre.toLowerCase().includes(q),
     );
-  }, [productos, busqueda]);
+  }, [disponibles, busqueda]);
 
   const agregar = (producto: Producto) => {
     setError('');
@@ -391,7 +497,7 @@ function ModalPos({ onCerrar, onVendida }: { onCerrar: () => void; onVendida: (v
     if (e.key !== 'Enter') return;
     e.preventDefault();
     const q = busqueda.trim().toLowerCase();
-    const exacto = (productos ?? []).find((p) => p.sku.toLowerCase() === q || (p.codigoBarras ?? '').toLowerCase() === q);
+    const exacto = disponibles.find((p) => p.sku.toLowerCase() === q || (p.codigoBarras ?? '').toLowerCase() === q);
     const elegido = exacto ?? (resultados.length === 1 ? resultados[0] : undefined);
     if (elegido) {
       agregar(elegido);
@@ -404,6 +510,62 @@ function ModalPos({ onCerrar, onVendida }: { onCerrar: () => void; onVendida: (v
   const cambio = metodo === 'EFECTIVO' && recibido !== '' ? montoRecibido - total : null;
   const faltaEfectivo = metodo === 'EFECTIVO' && recibido !== '' && montoRecibido < total;
 
+  // Sin conexion la venta se guarda en el dispositivo con un ticket provisional
+  const guardarSinConexion = async (venta: NuevaVenta) => {
+    if (!usuario || !sesion) return;
+    const fecha = fechaHoraLocalISO();
+    const detalles = carrito.map((l, i) => {
+      const importe = redondear(l.producto.precio * l.cantidad);
+      const porcentaje = l.producto.marca.porcentajeComision ?? 0;
+      const montoComision = redondear((importe * porcentaje) / 100);
+      return {
+        id: i + 1,
+        producto: { id: l.producto.id, sku: l.producto.sku, codigoBarras: l.producto.codigoBarras, nombre: l.producto.nombre },
+        marca: { id: l.producto.marca.id, nombre: l.producto.marca.nombre },
+        nombreProducto: l.producto.nombre,
+        cantidad: l.cantidad,
+        precioUnitario: l.producto.precio,
+        importe,
+        porcentajeComision: porcentaje,
+        montoComision,
+        montoMarca: redondear(importe - montoComision),
+      };
+    });
+    const ticket: Venta = {
+      id: 0,
+      idOperacion: venta.idOperacion,
+      folio: `SC-${venta.idOperacion.slice(0, 8).toUpperCase()}`,
+      sesionCaja: { id: sesion.id, terminal: sesion.terminal },
+      usuario: { id: usuario.id, nombre: usuario.nombre, apellidos: usuario.apellidos, correo: usuario.correo },
+      total: redondear(total),
+      comisionTotal: redondear(detalles.reduce((s, d) => s + d.montoComision, 0)),
+      metodoPago: venta.metodoPago,
+      montoRecibido: venta.montoRecibido ?? redondear(total),
+      cambio: venta.montoRecibido !== undefined ? redondear(venta.montoRecibido - total) : 0,
+      estado: 'COMPLETADA',
+      origen: 'SIN_CONEXION',
+      fechaCliente: fecha,
+      fechaCreacion: fecha,
+      motivoCancelacion: null,
+      fechaCancelacion: null,
+      detalles,
+    };
+    await guardarVentaPendiente({
+      idOperacion: venta.idOperacion,
+      usuarioId: usuario.id,
+      sesionCajaId: sesion.id,
+      metodoPago: venta.metodoPago,
+      montoRecibido: venta.montoRecibido,
+      fechaCliente: fecha,
+      detalles: venta.detalles,
+      ticket,
+      error: null,
+    });
+    idOperacion.current = crypto.randomUUID();
+    mostrarToast('Sin conexión: la venta se guardó en este dispositivo y se enviará al volver la conexión', 'aviso');
+    onVendida(ticket);
+  };
+
   const cobrar = async () => {
     setError('');
     if (!sesion) {
@@ -414,18 +576,34 @@ function ModalPos({ onCerrar, onVendida }: { onCerrar: () => void; onVendida: (v
       setError('El monto recibido es menor al total.');
       return;
     }
+    const venta: NuevaVenta = {
+      idOperacion: idOperacion.current,
+      metodoPago: metodo,
+      // En efectivo el backend exige el monto; si no se capturo, se cobra exacto
+      montoRecibido: metodo === 'EFECTIVO' ? (recibido !== '' ? montoRecibido : redondear(total)) : undefined,
+      detalles: carrito.map((l) => ({ productoId: l.producto.id, cantidad: l.cantidad })),
+    };
     setEnviando(true);
     try {
-      const { result, text } = await ventasApi.registrar({
-        idOperacion: idOperacion.current,
-        metodoPago: metodo,
-        montoRecibido: metodo === 'EFECTIVO' && recibido !== '' ? montoRecibido : undefined,
-        detalles: carrito.map((l) => ({ productoId: l.producto.id, cantidad: l.cantidad })),
-      });
+      if (!navigator.onLine) {
+        await guardarSinConexion(venta);
+        return;
+      }
+      const { result, text } = await ventasApi.registrar(venta);
       idOperacion.current = crypto.randomUUID();
       mostrarToast(text);
       onVendida(result);
     } catch (err) {
+      // El servidor no respondio: se guarda con el mismo idOperacion; si si alcanzo a
+      // registrarla, al sincronizar el backend la reconoce y no la duplica
+      if (esSinServidor(err)) {
+        try {
+          await guardarSinConexion(venta);
+        } catch {
+          setError('No hay conexión y no se pudo guardar la venta en este dispositivo.');
+        }
+        return;
+      }
       const mensaje = err instanceof Error ? err.message : 'No se pudo registrar la venta';
       setError(mensaje);
       // Stock insuficiente u otro conflicto: refresca existencias
@@ -437,7 +615,9 @@ function ModalPos({ onCerrar, onVendida }: { onCerrar: () => void; onVendida: (v
 
   return (
     <Modal titulo="Punto de venta" destacado ancho="max-w-5xl"
-      subtitulo={sesion ? `${sesion.terminal} · Caja abierta` : 'Caja cerrada: abre tu caja en el módulo Caja para cobrar'}
+      subtitulo={!sesion
+        ? 'Caja cerrada: abre tu caja en el módulo Caja para cobrar'
+        : enLinea ? `${sesion.terminal} · Caja abierta` : `${sesion.terminal} · Sin conexión: las ventas se guardan en este dispositivo`}
       onCerrar={onCerrar}>
       <div className="grid grid-cols-1 lg:grid-cols-12 min-h-[60vh]">
         {/* Catalogo */}

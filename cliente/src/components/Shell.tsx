@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { modulosPermitidos, ROL_ETIQUETA } from '../config/modules';
 import { useVendora } from '../context/VendoraContext';
 import { useEnLinea } from '../hooks/useEnLinea';
+import { useSincronizacionAutomatica } from '../hooks/useVentasPendientes';
 import type { ModuleId } from '../types';
 import { iniciales } from '../utils/format';
 
@@ -13,10 +14,18 @@ export function Shell({ children }: { children: ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const enLinea = useEnLinea();
   const ahora = useReloj();
+  const pendientes = useSincronizacionAutomatica();
 
   if (!usuario) return null;
   const navItems = modulosPermitidos(usuario.permisos);
   const rol = ROL_ETIQUETA[usuario.rol] ?? usuario.rol;
+
+  // Las ventas sin conexion se quedan en el dispositivo y se envian cuando vuelva a entrar
+  const cerrarSesion = () => {
+    const n = pendientes.ventas.length;
+    if (n > 0 && !window.confirm(`Tienes ${n} venta(s) sin sincronizar. Se enviarán cuando vuelvas a iniciar sesión en este dispositivo. ¿Cerrar sesión?`)) return;
+    logout();
+  };
 
   const handleNavClick = (id: ModuleId) => {
     setActiveModule(id);
@@ -81,7 +90,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <div className={`${mobileMenuOpen ? 'block' : 'hidden'} lg:block p-gutter-md border-t border-primary-container`}>
           <button
             type="button"
-            onClick={() => logout()}
+            onClick={cerrarSesion}
             className="w-full text-left flex items-center gap-gutter-sm px-gutter-sm py-gutter-xs rounded text-on-primary hover:bg-primary-container font-label text-label-md transition-colors duration-state-change cursor-pointer"
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
@@ -109,6 +118,10 @@ export function Shell({ children }: { children: ReactNode }) {
               </span>
               <span className="font-label text-label-sm whitespace-nowrap">{enLinea ? 'En línea' : 'Sin conexión'}</span>
             </span>
+            {pendientes.activo && pendientes.ventas.length > 0 && (
+              <BotonPendientes total={pendientes.ventas.length} conError={pendientes.ventas.some((v) => v.error)}
+                sincronizando={pendientes.sincronizando} onSincronizar={pendientes.sincronizar} />
+            )}
           </div>
 
           <div className="flex items-center gap-gutter-md">
@@ -143,6 +156,23 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       )}
     </div>
+  );
+}
+
+function BotonPendientes({ total, conError, sincronizando, onSincronizar }: {
+  total: number; conError: boolean; sincronizando: boolean; onSincronizar: () => void;
+}) {
+  return (
+    <button type="button" onClick={onSincronizar} disabled={sincronizando}
+      title="Ventas cobradas sin conexión que aún no llegan al servidor. Clic para enviarlas ahora."
+      className={`inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full border font-label text-label-sm whitespace-nowrap cursor-pointer disabled:cursor-wait ${
+        conError ? 'bg-error-container text-on-error-container border-error' : 'bg-surface-container-low text-on-surface border-outline-variant hover:bg-surface-container'
+      }`}>
+      <span className={`material-symbols-outlined text-[16px] ${sincronizando ? 'animate-spin' : ''}`} aria-hidden="true">
+        {sincronizando ? 'sync' : 'cloud_upload'}
+      </span>
+      <span className="tabular-nums">{sincronizando ? 'Sincronizando…' : `${total} venta(s) por sincronizar`}</span>
+    </button>
   );
 }
 

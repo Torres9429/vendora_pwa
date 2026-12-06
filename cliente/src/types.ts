@@ -39,6 +39,7 @@ export type ModuleId =
   | 'ventas'
   | 'caja'
   | 'liquidaciones'
+  | 'conflictos'
   | 'reportes'
   | 'configuracion'
   | 'auditoria';
@@ -152,7 +153,19 @@ export interface NuevaVenta {
   idOperacion: string;
   metodoPago: MetodoPago;
   montoRecibido?: number;
+  // Solo ventas cobradas sin conexion
+  fechaCliente?: string;
+  sesionCajaId?: number;
   detalles: { productoId: number; cantidad: number }[];
+}
+
+// Respuesta de POST /ventas/sincronizar, una por venta enviada
+export interface ResultadoSincronizacion {
+  idOperacion: string | null;
+  estado: 'REGISTRADA' | 'DUPLICADA' | 'CONFLICTO' | 'ERROR';
+  ventaId: number | null;
+  folio: string | null;
+  mensaje: string;
 }
 
 // ---------- Usuarios ----------
@@ -306,4 +319,27 @@ export interface ComisionMarca {
   montoMarca: number;
   pagadoAMarca: number;
   pendienteAMarca: number;
+}
+
+// ---------- Administracion ----------
+export interface RegistroAuditoria {
+  id: number;
+  usuario: { id: number; nombre: string; apellidos: string; correo: string } | null;
+  accion: string;
+  entidad: string | null;
+  entidadId: number | null;
+  detalle: string | null;
+  ip: string | null;
+  fecha: string;
+}
+
+export interface ConflictoStock {
+  id: number;
+  detalleVenta: { id: number; nombreProducto: string; cantidad: number; importe: number } | null;
+  producto: { id: number; sku: string; nombre: string; stock: number };
+  cantidadSolicitada: number;
+  stockDisponible: number;
+  estado: 'PENDIENTE' | 'RESUELTO';
+  notaResolucion: string | null;
+  fechaCreacion: string;
 }

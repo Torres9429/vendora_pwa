@@ -16,6 +16,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'marcas', label: 'Marcas', icon: 'loyalty', permisos: ['MARCAS_GESTIONAR'] },
   { id: 'categorias', label: 'Categorías', icon: 'category', permisos: ['CATEGORIAS_GESTIONAR'] },
   { id: 'inventario', label: 'Inventario', icon: 'warehouse', permisos: ['INVENTARIO_VER', 'INVENTARIO_GESTIONAR'] },
+  { id: 'conflictos', label: 'Conflictos offline', icon: 'sync_problem', permisos: ['CONFLICTOS_RESOLVER'] },
   { id: 'liquidaciones', label: 'Liquidaciones', icon: 'account_balance_wallet', permisos: ['LIQUIDACIONES_VER', 'LIQUIDACIONES_GESTIONAR'] },
   { id: 'reportes', label: 'Reportes', icon: 'bar_chart', permisos: ['REPORTES_VER', 'COMISIONES_VER'] },
   { id: 'usuarios', label: 'Usuarios', icon: 'group', permisos: ['USUARIOS_GESTIONAR'] },

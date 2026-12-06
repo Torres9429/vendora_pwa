@@ -54,6 +54,12 @@ export function fechaLocalISO(fecha: Date = new Date()): string {
   return `${fecha.getFullYear()}-${mes}-${dia}`;
 }
 
+// Fecha y hora local sin zona (LocalDateTime del backend): 2026-12-05T19:26:00
+export function fechaHoraLocalISO(fecha: Date = new Date()): string {
+  const dosDigitos = (n: number) => String(n).padStart(2, '0');
+  return `${fechaLocalISO(fecha)}T${dosDigitos(fecha.getHours())}:${dosDigitos(fecha.getMinutes())}:${dosDigitos(fecha.getSeconds())}`;
+}
+
 // Fechas sin hora del backend (LocalDate "2026-12-05") sin desfase de zona horaria
 export function formatDia(valor: string | null | undefined): string {
   if (!valor) return '—';

@@ -1,12 +1,15 @@
 import type { ComponentType } from 'react';
+import { AuditView } from './components/AuditView';
 import { CashRegisterView } from './components/CashRegisterView';
 import { BrandsView, CategoriesView } from './components/CatalogViews';
+import { ConfigView } from './components/ConfigView';
+import { ConflictsView } from './components/ConflictsView';
 import { DashboardView } from './components/DashboardView';
 import { InventoryView } from './components/InventoryView';
 import { LoginView } from './components/LoginView';
-import { ModuloPendiente } from './components/ModuloPendiente';
 import { ProductsView } from './components/ProductsView';
 import { ReportsView } from './components/ReportsView';
+import { RolesView } from './components/RolesView';
 import { SalesView } from './components/SalesView';
 import { SettlementsView } from './components/SettlementsView';
 import { Shell } from './components/Shell';
@@ -14,8 +17,8 @@ import { UsersView } from './components/UsersView';
 import { VendoraProvider, useVendora } from './context/VendoraContext';
 import type { ModuleId } from './types';
 
-// Pantalla de cada modulo; los que faltan muestran "Modulo pendiente"
-const PANTALLAS: Partial<Record<ModuleId, ComponentType>> = {
+// Pantalla de cada modulo (Record completo: TypeScript avisa si un modulo no tiene pantalla)
+const PANTALLAS: Record<ModuleId, ComponentType> = {
   dashboard: DashboardView,
   caja: CashRegisterView,
   ventas: SalesView,
@@ -23,9 +26,13 @@ const PANTALLAS: Partial<Record<ModuleId, ComponentType>> = {
   marcas: BrandsView,
   categorias: CategoriesView,
   inventario: InventoryView,
+  conflictos: ConflictsView,
   liquidaciones: SettlementsView,
   reportes: ReportsView,
   usuarios: UsersView,
+  roles: RolesView,
+  configuracion: ConfigView,
+  auditoria: AuditView,
 };
 
 function ActiveScreen() {
@@ -54,7 +61,11 @@ function ActiveScreen() {
   }
 
   const Pantalla = PANTALLAS[activeModule];
-  return <Shell>{Pantalla ? <Pantalla /> : <ModuloPendiente id={activeModule} />}</Shell>;
+  return (
+    <Shell>
+      <Pantalla />
+    </Shell>
+  );
 }
 
 export default function App() {
