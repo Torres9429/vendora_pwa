@@ -5,7 +5,7 @@ import { ApiError } from '../api/http';
 import { productosApi, ventasApi } from '../api/ventas';
 import { useVendora } from '../context/VendoraContext';
 import type { MetodoPago, Producto, SesionCaja, Venta } from '../types';
-import { METODO_PAGO_ETIQUETA, downloadCSV, formatFecha, formatMXN } from '../utils/format';
+import { METODO_PAGO_ETIQUETA, downloadCSV, fechaLocalISO, formatFecha, formatMXN } from '../utils/format';
 import { Modal, botonAcento, botonSecundario, inputClass } from './Modal';
 
 const METODOS: MetodoPago[] = ['EFECTIVO', 'TARJETA', 'TRANSFERENCIA'];
@@ -52,7 +52,7 @@ export function SalesView() {
 
   const exportar = () => {
     downloadCSV(
-      `ventas_${new Date().toISOString().slice(0, 10)}.csv`,
+      `ventas_${fechaLocalISO()}.csv`,
       ['Folio', 'Fecha', 'Cajero', 'Terminal', 'Método', 'Estado', 'Marcas', 'Comisión', 'Total'],
       filtradas.map((v) => [
         v.folio,

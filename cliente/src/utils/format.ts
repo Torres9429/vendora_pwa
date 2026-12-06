@@ -46,3 +46,17 @@ export const METODO_PAGO_ETIQUETA = {
   TARJETA: 'Tarjeta',
   TRANSFERENCIA: 'Transferencia',
 } as const;
+
+// Fecha local en formato yyyy-mm-dd (toISOString usaria UTC y en la noche daria el dia siguiente)
+export function fechaLocalISO(fecha: Date = new Date()): string {
+  const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+  const dia = String(fecha.getDate()).padStart(2, '0');
+  return `${fecha.getFullYear()}-${mes}-${dia}`;
+}
+
+// Fechas sin hora del backend (LocalDate "2026-12-05") sin desfase de zona horaria
+export function formatDia(valor: string | null | undefined): string {
+  if (!valor) return '—';
+  const [anio, mes, dia] = valor.split('-').map(Number);
+  return new Date(anio, mes - 1, dia).toLocaleDateString('es-MX', { day: '2-digit', month: 'short', year: 'numeric' });
+}

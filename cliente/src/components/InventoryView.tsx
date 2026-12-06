@@ -4,7 +4,7 @@ import { catalogoProductosApi, inventarioApi } from '../api/catalogos';
 import { useVendora } from '../context/VendoraContext';
 import { useEnvio } from '../hooks/useEnvio';
 import type { MovimientoInventario, Producto, TipoMovimientoInventario } from '../types';
-import { downloadCSV, formatFecha } from '../utils/format';
+import { downloadCSV, fechaLocalISO, formatFecha } from '../utils/format';
 import { Campo, PieFormulario, botonFila } from './CatalogViews';
 import { Modal, botonSecundario, inputClass } from './Modal';
 
@@ -71,7 +71,7 @@ export function InventoryView() {
 
   const exportar = () =>
     downloadCSV(
-      `vendora_inventario_${new Date().toISOString().slice(0, 10)}.csv`,
+      `vendora_inventario_${fechaLocalISO()}.csv`,
       ['SKU', 'Producto', 'Marca', 'Categoría', 'Stock actual', 'Stock mínimo', 'Precio MXN'],
       lista.map((p) => [p.sku, p.nombre, p.marca.nombre, p.categoria.nombre, p.stock, p.stockMinimo, p.precio.toFixed(2)]),
     );

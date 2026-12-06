@@ -25,6 +25,7 @@ export const catalogoProductosApi = {
 
 export const inventarioApi = {
   movimientos: () => http.get<MovimientoInventario[]>('/inventario/movimientos'),
+  stockBajo: () => http.get<Producto[]>('/inventario/stock-bajo'),
   porProducto: (productoId: number) => http.get<MovimientoInventario[]>(`/inventario/movimientos/producto/${productoId}`),
   registrar: (mov: { productoId: number; tipo: 'ENTRADA' | 'SALIDA' | 'AJUSTE'; cantidad: number; motivo: string }) =>
     http.post<MovimientoInventario>('/inventario/movimiento', mov),

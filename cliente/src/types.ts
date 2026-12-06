@@ -236,3 +236,74 @@ export interface MovimientoInventario {
   usuario: { id: number; nombre: string; apellidos: string } | null;
   fecha: string;
 }
+
+// ---------- Liquidaciones ----------
+export interface ResumenMarca {
+  marcaId: number;
+  marca: string;
+  lineas: number;
+  unidades: number;
+  importe: number;
+  comision: number;
+  montoMarca: number;
+}
+
+export type EstadoLiquidacion = 'PENDIENTE' | 'PAGADA' | 'CANCELADA';
+
+export interface Liquidacion {
+  id: number;
+  marca: Marca;
+  fechaInicio: string;
+  fechaFin: string;
+  montoBruto: number;
+  montoComision: number;
+  montoNeto: number;
+  estado: EstadoLiquidacion;
+  fechaPago: string | null;
+  referenciaPago: string | null;
+  creadoPor: { id: number; nombre: string; apellidos: string } | null;
+  fechaCreacion: string;
+  detalles: { id: number; detalleVenta: DetalleVenta }[];
+}
+
+// ---------- Reportes ----------
+export interface TotalesVenta {
+  ventas: number;
+  total: number;
+  comision: number;
+}
+
+export interface Dashboard {
+  hoy: TotalesVenta;
+  mes: TotalesVenta;
+  productosStockBajo: number;
+  cajasAbiertas: number;
+  conflictosPendientes: number;
+  liquidacionesPorPagar: number;
+  montoPorLiquidar: number;
+}
+
+export interface VentaDia {
+  fecha: string;
+  ventas: number;
+  total: number;
+  comision: number;
+}
+
+export interface ProductoVendido {
+  productoId: number;
+  producto: string;
+  marca: string;
+  unidades: number;
+  importe: number;
+}
+
+export interface ComisionMarca {
+  marcaId: number;
+  marca: string;
+  importe: number;
+  comision: number;
+  montoMarca: number;
+  pagadoAMarca: number;
+  pendienteAMarca: number;
+}

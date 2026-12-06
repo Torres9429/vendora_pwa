@@ -1,13 +1,32 @@
+import type { ComponentType } from 'react';
 import { CashRegisterView } from './components/CashRegisterView';
 import { BrandsView, CategoriesView } from './components/CatalogViews';
+import { DashboardView } from './components/DashboardView';
 import { InventoryView } from './components/InventoryView';
 import { LoginView } from './components/LoginView';
 import { ModuloPendiente } from './components/ModuloPendiente';
 import { ProductsView } from './components/ProductsView';
+import { ReportsView } from './components/ReportsView';
 import { SalesView } from './components/SalesView';
+import { SettlementsView } from './components/SettlementsView';
 import { Shell } from './components/Shell';
 import { UsersView } from './components/UsersView';
 import { VendoraProvider, useVendora } from './context/VendoraContext';
+import type { ModuleId } from './types';
+
+// Pantalla de cada modulo; los que faltan muestran "Modulo pendiente"
+const PANTALLAS: Partial<Record<ModuleId, ComponentType>> = {
+  dashboard: DashboardView,
+  caja: CashRegisterView,
+  ventas: SalesView,
+  productos: ProductsView,
+  marcas: BrandsView,
+  categorias: CategoriesView,
+  inventario: InventoryView,
+  liquidaciones: SettlementsView,
+  reportes: ReportsView,
+  usuarios: UsersView,
+};
 
 function ActiveScreen() {
   const { usuario, cargandoSesion, activeModule, toast } = useVendora();
@@ -34,28 +53,8 @@ function ActiveScreen() {
     );
   }
 
-  // Cada modulo se ira reemplazando por su vista real
-  return (
-    <Shell>
-      {activeModule === 'caja' ? (
-        <CashRegisterView />
-      ) : activeModule === 'ventas' ? (
-        <SalesView />
-      ) : activeModule === 'usuarios' ? (
-        <UsersView />
-      ) : activeModule === 'marcas' ? (
-        <BrandsView />
-      ) : activeModule === 'categorias' ? (
-        <CategoriesView />
-      ) : activeModule === 'productos' ? (
-        <ProductsView />
-      ) : activeModule === 'inventario' ? (
-        <InventoryView />
-      ) : (
-        <ModuloPendiente id={activeModule} />
-      )}
-    </Shell>
-  );
+  const Pantalla = PANTALLAS[activeModule];
+  return <Shell>{Pantalla ? <Pantalla /> : <ModuloPendiente id={activeModule} />}</Shell>;
 }
 
 export default function App() {
