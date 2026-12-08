@@ -4,3 +4,40 @@
 #   - servicio : backend Spring Boot (rutas bajo /api)
 #   - cliente  : frontend React servido por Nginx
 # Las variables sensibles se leen de un archivo .env (no versionado).
+services: 
+  vendora-back:
+    image: vendora-back:v1.0
+    build: 
+      context: ./servicio
+    container_name: vendora-servicios
+    environment: 
+      DC_SERVER_PORT: ${ENV_SERVER_PORT}
+      DC_DB_HOST: ${ENV_DB_HOST}
+      DC_DB_PORT: ${ENV_DB_PORT}
+      DC_DB_NAME: ${ENV_DB_NAME}
+      DC_DB_USER: ${ENV_DB_USER}
+      DC_DB_PASS: ${ENV_DB_PASS}
+      DC_JWT_SECRET: ${ENV_JWT_SECRET}
+      # Zona horaria de la tienda; sin esto el contenedor usa UTC y las fechas salen 6 h adelantadas
+      TZ: America/Mexico_City
+
+
+
+    ports:
+      - "8085:8080"
+    networks:
+      - vendora-net
+
+  vendora-front:
+    image: vendora-front:v1.0
+    build:
+      context: ./cliente
+    container_name: vendora-cliente
+    ports:
+      - "5175:80"
+    networks:
+      - vendora-net
+
+networks: 
+  vendora-net:
+    external: true
