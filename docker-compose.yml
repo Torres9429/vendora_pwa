@@ -18,6 +18,8 @@ services:
       DC_DB_USER: ${ENV_DB_USER}
       DC_DB_PASS: ${ENV_DB_PASS}
       DC_JWT_SECRET: ${ENV_JWT_SECRET}
+      # Origenes que pueden llamar al API (separados por coma)
+      DC_CORS_ORIGENES: ${ENV_CORS_ORIGENES}
       # Zona horaria de la tienda; sin esto el contenedor usa UTC y las fechas salen 6 h adelantadas
       TZ: America/Mexico_City
 
