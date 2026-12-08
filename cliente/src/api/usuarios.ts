@@ -9,3 +9,5 @@ export const usuariosApi = {
   cambiarEstado: (id: number) => http.put<Usuario>('/usuarios/status', { id }),
   roles: () => http.get<Rol[]>('/roles/all'),
 };
+
+// Comentario de prueba webhook
