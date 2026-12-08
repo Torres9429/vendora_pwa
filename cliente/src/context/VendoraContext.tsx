@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { authApi } from '../api/auth';
 import { ApiError, alExpirarSesion, tokenStorage } from '../api/http';
 import { modulosPermitidos } from '../config/modules';
+import { guardarSesionParaSW, olvidarDatosDeUsuario, usuarioLocal } from '../offline/datosLocales';
 import type { ModuleId, SesionUsuario } from '../types';
 
 export type TipoToast = 'exito' | 'error' | 'aviso';
@@ -58,6 +59,10 @@ export function VendoraProvider({ children }: { children: ReactNode }) {
 
   const iniciarSesion = useCallback(
     async (sesion: SesionUsuario) => {
+      usuarioLocal(sesion.id);
+      // El service worker la necesita para sincronizar ventas en segundo plano
+      const token = tokenStorage.get();
+      if (token) guardarSesionParaSW(token, sesion.id);
       setUsuario(sesion);
       // Primer modulo al que tiene acceso (el cajero entra directo a Caja)
       setActiveModule(modulosPermitidos(sesion.permisos)[0]?.id ?? 'dashboard');
@@ -66,15 +71,18 @@ export function VendoraProvider({ children }: { children: ReactNode }) {
     [recargarParametros],
   );
 
+  const usuarioId = usuario?.id;
   const logout = useCallback(
     (mensaje?: string) => {
       tokenStorage.clear();
       // Las consultas guardadas para usar sin conexion son del usuario que sale
       if ('caches' in window) caches.delete('vendora-api').catch(() => undefined);
+      if (usuarioId !== undefined) olvidarDatosDeUsuario(usuarioId);
+      usuarioLocal(null);
       setUsuario(null);
       if (mensaje) mostrarToast(mensaje, 'aviso');
     },
-    [mostrarToast],
+    [mostrarToast, usuarioId],
   );
 
   // Si el backend responde 401 con token (expirado o usuario desactivado) se cierra la sesion

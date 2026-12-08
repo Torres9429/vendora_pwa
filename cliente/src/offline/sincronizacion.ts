@@ -6,7 +6,8 @@ import type { VentaPendiente } from './ventasPendientes';
 
 // El backend acepta maximo 200 ventas por peticion
 const LOTE = 200;
-
+// Etiqueta del Background Sync (la misma en pwa/sw.js)
+export const ETIQUETA_SYNC = 'sync-ventas';
 // Aviso para que las pantallas recarguen la lista de ventas
 export const EVENTO_SINCRONIZADAS = 'vendora:ventas-sincronizadas';
 
@@ -18,7 +19,63 @@ export interface ResumenSincronizacion {
   sinConexion: boolean;
   // Error de toda la peticion (p. ej. 403)
   fallo: string | null;
+  // La hizo el service worker en segundo plano
+  enSegundoPlano?: boolean;
 }
+
+interface RegistroConSync extends ServiceWorkerRegistration {
+  sync: { register: (etiqueta: string) => Promise<void> };
+}
+
+// Background Sync solo existe con un service worker activo y en navegadores Chromium
+export function hayBackgroundSync(): boolean {
+  return 'serviceWorker' in navigator && !!navigator.serviceWorker.controller && 'SyncManager' in window;
+}
+
+// Con la app abierta (al iniciar y al recuperar internet) sincroniza la pagina: es inmediato y
+// muestra el resultado. Background Sync queda para cuando la app esta cerrada (ver abajo).
+// Reenviar una venta no la duplica: el backend la reconoce por su idOperacion.
+export async function solicitarSincronizacion(usuarioId: number): Promise<ResumenSincronizacion | null> {
+  const pendientes = (await recargarPendientes()).filter((v) => v.usuarioId === usuarioId);
+  if (pendientes.length === 0) return null;
+  return sincronizarDesdePagina(usuarioId);
+}
+
+// Le pide al navegador que dispare 'sync' en el service worker en cuanto haya conexion, aunque
+// se cierre la app. Se llama al guardar una venta sin conexion (como en la practica del outbox).
+export async function registrarSyncEnSegundoPlano(): Promise<boolean> {
+  if (!hayBackgroundSync()) return false;
+  try {
+    const registro = (await navigator.serviceWorker.ready) as RegistroConSync;
+    await registro.sync.register(ETIQUETA_SYNC);
+    return true;
+  } catch {
+    // Sin permiso de Background Sync: queda el evento 'online' de la pagina
+    return false;
+  }
+}
+
+// Mensajes del service worker al terminar la sincronizacion en segundo plano
+export function escucharServiceWorker(alTerminar: (resumen: ResumenSincronizacion) => void): () => void {
+  if (!('serviceWorker' in navigator)) return () => undefined;
+  const alMensaje = (event: MessageEvent) => {
+    const datos = event.data as { tipo?: string; activo?: boolean; resumen?: ResumenSincronizacion } | null;
+    if (datos?.tipo === 'VENTAS_SINCRONIZANDO') marcarSincronizando(!!datos.activo);
+    if (datos?.tipo === 'VENTAS_SINCRONIZADAS' && datos.resumen) {
+      recargarPendientes().catch(() => undefined);
+      if (datos.resumen.registradas > 0) window.dispatchEvent(new Event(EVENTO_SINCRONIZADAS));
+      alTerminar({ ...datos.resumen, enSegundoPlano: true });
+    }
+  };
+  navigator.serviceWorker.addEventListener('message', alMensaje);
+  return () => navigator.serviceWorker.removeEventListener('message', alMensaje);
+}
+
+// ---------- Sincronizacion desde la pagina ----------
+
+// Candado compartido con el service worker (Web Locks): si los dos intentan a la vez, el
+// segundo espera y ya no encuentra las ventas que envio el primero
+export const CANDADO_SYNC = 'vendora-sincronizar-ventas';
 
 const aDto = (v: VentaPendiente): NuevaVenta => ({
   idOperacion: v.idOperacion,
@@ -31,10 +88,10 @@ const aDto = (v: VentaPendiente): NuevaVenta => ({
 
 let enCurso: Promise<ResumenSincronizacion> | null = null;
 
-// Envia las ventas pendientes del usuario. Si ya hay una sincronizacion en curso, espera esa.
-// Reenviar una venta no la duplica: el backend la reconoce por su idOperacion.
-export function sincronizarVentas(usuarioId: number): Promise<ResumenSincronizacion> {
-  enCurso ??= ejecutar(usuarioId).finally(() => {
+function sincronizarDesdePagina(usuarioId: number): Promise<ResumenSincronizacion> {
+  const conCandado = () =>
+    navigator.locks ? navigator.locks.request(CANDADO_SYNC, () => ejecutar(usuarioId)) : ejecutar(usuarioId);
+  enCurso ??= conCandado().finally(() => {
     enCurso = null;
     marcarSincronizando(false);
   });

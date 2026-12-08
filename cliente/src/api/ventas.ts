@@ -1,9 +1,10 @@
 import type { NuevaVenta, Producto, ResultadoSincronizacion, Venta } from '../types';
+import { conRespaldo } from '../offline/datosLocales';
 import { http } from './http';
 
 export const ventasApi = {
   todas: () => http.get<Venta[]>('/ventas/all'),
-  misVentas: () => http.get<Venta[]>('/ventas/mis-ventas'),
+  misVentas: () => conRespaldo('misVentas', () => http.get<Venta[]>('/ventas/mis-ventas'), true),
   porId: (id: number) => http.get<Venta>(`/ventas/${id}`),
   registrar: (venta: NuevaVenta) => http.post<Venta>('/ventas/save', venta),
   // Ventas cobradas sin conexion (maximo 200 por peticion)
@@ -12,5 +13,6 @@ export const ventasApi = {
 };
 
 export const productosApi = {
-  activos: () => http.get<Producto[]>('/productos/all/enable'),
+  // Catalogo del POS: se guarda para poder vender sin conexion
+  activos: () => conRespaldo('productos', () => http.get<Producto[]>('/productos/all/enable')),
 };

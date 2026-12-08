@@ -7,7 +7,7 @@ import { defineConfig, loadEnv } from 'vite'
 import type { Plugin } from 'vite'
 
 // Archivos de public/ que tambien se necesitan sin conexion
-const PUBLICOS = ['manifest.webmanifest', 'icon.svg', 'icon-maskable.svg']
+const PUBLICOS = ['manifest.webmanifest', 'icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-512-maskable.png']
 
 // Genera sw.js a partir de pwa/sw.js con la lista de archivos del build (llevan hash en el nombre)
 function serviceWorker(apiBase: string): Plugin {

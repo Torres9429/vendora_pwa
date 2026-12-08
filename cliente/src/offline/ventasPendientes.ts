@@ -1,4 +1,7 @@
 import type { MetodoPago, Venta } from '../types';
+import { ALMACENES, operar } from './bd';
+
+const ALMACEN = ALMACENES.ventasPendientes;
 
 // Venta cobrada sin conexion que espera enviarse a POST /ventas/sincronizar
 export interface VentaPendiente {
@@ -22,31 +25,6 @@ export interface EstadoPendientes {
   sincronizando: boolean;
 }
 
-const BD = 'vendora';
-const ALMACEN = 'ventasPendientes';
-
-let bd: Promise<IDBDatabase> | null = null;
-
-function abrir(): Promise<IDBDatabase> {
-  bd ??= new Promise((resolve, reject) => {
-    const peticion = indexedDB.open(BD, 1);
-    peticion.onupgradeneeded = () => peticion.result.createObjectStore(ALMACEN, { keyPath: 'idOperacion' });
-    peticion.onsuccess = () => resolve(peticion.result);
-    peticion.onerror = () => reject(peticion.error);
-  });
-  return bd;
-}
-
-async function operar<T>(modo: IDBTransactionMode, accion: (almacen: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
-  const conexion = await abrir();
-  return new Promise((resolve, reject) => {
-    const tx = conexion.transaction(ALMACEN, modo);
-    const peticion = accion(tx.objectStore(ALMACEN));
-    tx.oncomplete = () => resolve(peticion ? peticion.result : undefined);
-    tx.onerror = () => reject(tx.error);
-  });
-}
-
 // ---------- Estado compartido (useSyncExternalStore) ----------
 
 let estado: EstadoPendientes = { ventas: [], sincronizando: false };
@@ -59,7 +37,7 @@ function publicar(cambios: Partial<EstadoPendientes>) {
 }
 
 export async function recargarPendientes(): Promise<VentaPendiente[]> {
-  const ventas = ((await operar('readonly', (a) => a.getAll())) ?? []) as VentaPendiente[];
+  const ventas = ((await operar(ALMACEN, 'readonly', (a) => a.getAll())) ?? []) as VentaPendiente[];
   ventas.sort((a, b) => a.fechaCliente.localeCompare(b.fechaCliente));
   cargado = true;
   publicar({ ventas });
@@ -83,13 +61,16 @@ export function marcarSincronizando(sincronizando: boolean) {
 // ---------- Cambios ----------
 
 export async function guardarVentaPendiente(venta: VentaPendiente) {
-  await operar('readwrite', (a) => a.put(venta));
+  await operar(ALMACEN, 'readwrite', (a) => a.put(venta));
+  // Son ventas cobradas: se pide que el navegador no borre este almacenamiento por falta de
+  // espacio o inactividad (Safari borra IndexedDB de sitios sin uso tras unos dias)
+  navigator.storage?.persist?.().catch(() => undefined);
   await recargarPendientes();
 }
 
 export async function quitarVentasPendientes(ids: string[]) {
   if (ids.length === 0) return;
-  await operar('readwrite', (a) => {
+  await operar(ALMACEN, 'readwrite', (a) => {
     ids.forEach((id) => a.delete(id));
   });
   await recargarPendientes();
@@ -97,9 +78,14 @@ export async function quitarVentasPendientes(ids: string[]) {
 
 export async function marcarErrores(errores: Map<string, string>) {
   if (errores.size === 0) return;
-  const actuales = estado.ventas.filter((v) => errores.has(v.idOperacion));
-  await operar('readwrite', (a) => {
-    actuales.forEach((v) => a.put({ ...v, error: errores.get(v.idOperacion) ?? null }));
+  // Se lee y escribe en la misma transaccion: si otra sincronizacion ya la quito, no se revive
+  await operar(ALMACEN, 'readwrite', (a) => {
+    errores.forEach((mensaje, id) => {
+      const lectura = a.get(id);
+      lectura.onsuccess = () => {
+        if (lectura.result) a.put({ ...lectura.result, error: mensaje });
+      };
+    });
   });
   await recargarPendientes();
 }

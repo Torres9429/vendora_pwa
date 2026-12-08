@@ -6,7 +6,7 @@ import { productosApi, ventasApi } from '../api/ventas';
 import { useVendora } from '../context/VendoraContext';
 import { useEnLinea } from '../hooks/useEnLinea';
 import { useVentasPendientes } from '../hooks/useVentasPendientes';
-import { EVENTO_SINCRONIZADAS } from '../offline/sincronizacion';
+import { EVENTO_SINCRONIZADAS, registrarSyncEnSegundoPlano } from '../offline/sincronizacion';
 import { guardarVentaPendiente, quitarVentasPendientes } from '../offline/ventasPendientes';
 import type { VentaPendiente } from '../offline/ventasPendientes';
 import type { MetodoPago, NuevaVenta, Producto, SesionCaja, Venta } from '../types';
@@ -561,6 +561,8 @@ function ModalPos({ onCerrar, onVendida }: { onCerrar: () => void; onVendida: (v
       ticket,
       error: null,
     });
+    // Con Background Sync el navegador la envia en cuanto vuelva la conexion
+    registrarSyncEnSegundoPlano();
     idOperacion.current = crypto.randomUUID();
     mostrarToast('Sin conexión: la venta se guardó en este dispositivo y se enviará al volver la conexión', 'aviso');
     onVendida(ticket);
@@ -632,7 +634,11 @@ function ModalPos({ onCerrar, onVendida }: { onCerrar: () => void; onVendida: (v
           {productos === null ? (
             <p className="font-body text-body-md text-on-surface-variant">Cargando catálogo…</p>
           ) : resultados.length === 0 ? (
-            <p className="font-body text-body-md text-on-surface-variant">Sin productos disponibles.</p>
+            <p className="font-body text-body-md text-on-surface-variant">
+              {(productos ?? []).length === 0 && !enLinea
+                ? 'No hay catálogo guardado en este dispositivo. Conéctate una vez con esta sesión para descargarlo.'
+                : 'Sin productos disponibles.'}
+            </p>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm overflow-y-auto max-h-[55vh] pr-1">
               {resultados.map((p) => {

@@ -3,6 +3,7 @@ import type { FormEvent, ReactNode } from 'react';
 import { authApi } from '../api/auth';
 import { ApiError } from '../api/http';
 import { useVendora } from '../context/VendoraContext';
+import { BotonInstalar } from './BotonInstalar';
 
 type Modo = 'cargando' | 'login' | 'registro';
 
@@ -63,7 +64,7 @@ export function LoginView() {
   const esRegistro = modo === 'registro';
 
   return (
-    <div className="min-h-screen bg-surface flex items-center justify-center p-6">
+    <div className="min-h-screen bg-surface flex flex-col items-center justify-center gap-4 p-6">
       <div className="w-full max-w-md bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden">
         <div className="bg-primary text-on-primary p-6 flex items-center gap-3 border-b border-primary-container">
           <div className="w-10 h-10 rounded bg-accent text-on-accent flex items-center justify-center shrink-0">
@@ -136,6 +137,7 @@ export function LoginView() {
           </form>
         )}
       </div>
+      <BotonInstalar claro />
     </div>
   );
 }

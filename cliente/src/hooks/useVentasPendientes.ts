@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
+import { cajaApi } from '../api/caja';
+import { productosApi } from '../api/ventas';
 import { useVendora } from '../context/VendoraContext';
-import { sincronizarVentas } from '../offline/sincronizacion';
+import { escucharServiceWorker, solicitarSincronizacion } from '../offline/sincronizacion';
 import type { ResumenSincronizacion } from '../offline/sincronizacion';
 import { obtenerEstadoPendientes, suscribirPendientes } from '../offline/ventasPendientes';
-
-// Cada cuanto se reintenta mientras haya ventas pendientes
-const INTERVALO_MS = 30_000;
 
 // Ventas sin conexion del usuario en sesion
 export function useVentasPendientes() {
@@ -25,44 +24,77 @@ function mensajeResumen(r: ResumenSincronizacion): { texto: string; tipo: 'exito
   return { texto: partes.join('; '), tipo: r.rechazadas > 0 || r.conflictos > 0 ? 'aviso' : 'exito' };
 }
 
-// Envia las ventas pendientes al recuperar la conexion, al abrir la app y cada 30 s.
+// Sincroniza las ventas pendientes solo al iniciar y al recuperar la conexion (desde la pagina).
+// Si la app esta cerrada, lo hace el service worker con Background Sync y avisa por postMessage.
 // Se usa una sola vez (en el Shell); devuelve tambien la sincronizacion manual.
 export function useSincronizacionAutomatica() {
   const { usuario, tienePermiso, mostrarToast } = useVendora();
   const { ventas, sincronizando } = useVentasPendientes();
   const activo = !!usuario && tienePermiso('VENTAS_CREAR');
-  const hayPendientes = ventas.length > 0;
+
+  const avisar = useCallback(
+    (resumen: ResumenSincronizacion, manual: boolean) => {
+      if (resumen.sinConexion) {
+        if (manual) mostrarToast('Sin conexión con el servidor; se enviarán al volver la conexión', 'aviso');
+        return;
+      }
+      // Los reintentos automaticos solo avisan si algo cambio, para no repetir el mismo aviso
+      if (!manual && resumen.registradas === 0 && !resumen.enSegundoPlano) return;
+      const mensaje = mensajeResumen(resumen);
+      if (mensaje) mostrarToast(mensaje.texto, mensaje.tipo);
+    },
+    [mostrarToast],
+  );
 
   const sincronizar = useCallback(
     (manual = false) => {
       if (!usuario) return Promise.resolve();
-      return sincronizarVentas(usuario.id).then((resumen) => {
-        if (resumen.sinConexion) {
-          if (manual) mostrarToast('Sin conexión con el servidor; se enviarán al volver la conexión', 'aviso');
-          return;
-        }
-        // Los reintentos automaticos solo avisan si algo se registro, para no repetir el mismo aviso
-        if (!manual && resumen.registradas === 0) return;
-        const mensaje = mensajeResumen(resumen);
-        if (mensaje) mostrarToast(mensaje.texto, mensaje.tipo);
+      return solicitarSincronizacion(usuario.id).then((resumen) => {
+        if (resumen) avisar(resumen, manual);
       });
     },
-    [usuario, mostrarToast],
+    [usuario, avisar],
   );
 
+  // Resultado de la sincronizacion en segundo plano del service worker
+  useEffect(() => escucharServiceWorker((resumen) => avisar(resumen, false)), [avisar]);
+
   useEffect(() => {
-    if (!activo || !hayPendientes) return;
+    if (!activo) return;
+    // Al iniciar (o al volver a entrar): quedaron pendientes de antes
     if (navigator.onLine) sincronizar();
+    // Al recuperar internet
     const alConectar = () => sincronizar();
     window.addEventListener('online', alConectar);
-    const id = window.setInterval(() => {
-      if (navigator.onLine) sincronizar();
-    }, INTERVALO_MS);
+    // iOS/Safari congela la app instalada en segundo plano y puede perderse el evento 'online':
+    // al volver a abrirla cuenta como iniciar
+    const alVolver = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) sincronizar();
+    };
+    document.addEventListener('visibilitychange', alVolver);
     return () => {
       window.removeEventListener('online', alConectar);
-      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', alVolver);
     };
-  }, [activo, hayPendientes, sincronizar]);
+  }, [activo, sincronizar]);
 
   return { ventas, sincronizando, sincronizar: () => sincronizar(true), activo };
+}
+
+// Descarga en segundo plano lo necesario para vender sin conexion (catalogo y caja abierta):
+// al iniciar sesion y cada vez que vuelve la conexion, sin esperar a que se abra el POS
+export function usePrecargaSinConexion() {
+  const { usuario, tienePermiso } = useVendora();
+  const activo = !!usuario && tienePermiso('VENTAS_CREAR');
+
+  useEffect(() => {
+    if (!activo) return;
+    const precargar = () => {
+      productosApi.activos().catch(() => undefined);
+      cajaApi.actual().catch(() => undefined);
+    };
+    if (navigator.onLine) precargar();
+    window.addEventListener('online', precargar);
+    return () => window.removeEventListener('online', precargar);
+  }, [activo]);
 }

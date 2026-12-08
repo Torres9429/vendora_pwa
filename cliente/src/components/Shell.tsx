@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { modulosPermitidos, ROL_ETIQUETA } from '../config/modules';
+import { BotonInstalar } from './BotonInstalar';
 import { useVendora } from '../context/VendoraContext';
 import { useEnLinea } from '../hooks/useEnLinea';
-import { useSincronizacionAutomatica } from '../hooks/useVentasPendientes';
+import { usePrecargaSinConexion, useSincronizacionAutomatica } from '../hooks/useVentasPendientes';
 import type { ModuleId } from '../types';
 import { iniciales } from '../utils/format';
 
@@ -15,6 +16,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const enLinea = useEnLinea();
   const ahora = useReloj();
   const pendientes = useSincronizacionAutomatica();
+  usePrecargaSinConexion();
 
   if (!usuario) return null;
   const navItems = modulosPermitidos(usuario.permisos);
@@ -122,6 +124,7 @@ export function Shell({ children }: { children: ReactNode }) {
               <BotonPendientes total={pendientes.ventas.length} conError={pendientes.ventas.some((v) => v.error)}
                 sincronizando={pendientes.sincronizando} onSincronizar={pendientes.sincronizar} />
             )}
+            <BotonInstalar />
           </div>
 
           <div className="flex items-center gap-gutter-md">
