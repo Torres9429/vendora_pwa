@@ -1,11 +1,55 @@
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
+import type { Plugin } from 'vite'
 
-// https://vite.dev/config/
-export default defineConfig({
-  devtools: {
-    // Remove this `apply` property to enable devtools for build as well
-    apply: 'serve',
-  },
-  plugins: [react()],
+// Archivos de public/ que tambien se necesitan sin conexion
+const PUBLICOS = ['manifest.webmanifest', 'icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-512-maskable.png']
+
+// Genera sw.js a partir de pwa/sw.js con la lista de archivos del build (llevan hash en el nombre)
+function serviceWorker(apiBase: string): Plugin {
+  return {
+    name: 'vendora-service-worker',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_, bundle) {
+      const archivos = [...new Set(['index.html', ...PUBLICOS, ...Object.keys(bundle)])]
+        .filter((f) => !f.endsWith('.map'))
+        .sort()
+      const version = createHash('sha256').update(archivos.join('\n')).digest('hex').slice(0, 12)
+      const plantilla = readFileSync(fileURLToPath(new URL('./pwa/sw.js', import.meta.url)), 'utf8')
+      this.emitFile({
+        type: 'asset',
+        fileName: 'sw.js',
+        source: plantilla
+          .replace('__VERSION__', version)
+          .replace('__PRECACHE__', JSON.stringify(archivos))
+          .replace('__API__', apiBase),
+      })
+    },
+  }
+}
+
+// En desarrollo /api se redirige al backend (por defecto el del docker compose en :8085).
+// En produccion Nginx sirve el front y /api bajo el mismo dominio.
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '')
+  return {
+    devtools: {
+      // Remove this `apply` property to enable devtools for build as well
+      apply: 'serve',
+    },
+    plugins: [react(), tailwindcss(), serviceWorker(env.VITE_API_URL || '/api')],
+    server: {
+      proxy: {
+        '/api': {
+          target: env.VITE_API_PROXY || 'http://localhost:8085',
+          changeOrigin: true,
+        },
+      },
+    },
+  }
 })
