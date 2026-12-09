@@ -1,10 +1,20 @@
 # docker-compose de Vendora
+# Pendiente: definir los servicios
+#   - mysql    : MySQL 8.4 con volumen persistente
+#   - servicio : backend Spring Boot (rutas bajo /api)
+#   - cliente  : frontend React servido por Nginx
+# Las variables sensibles se leen de un archivo .env (no versionado).
+#
+# Un solo compose para test y prod en el mismo EC2. Lo que cambia por entorno lo fija el Jenkinsfile:
+#   ENV_SUFIJO       -> nombre de contenedores e imagenes (-test / -prod; vacio en local)
+#   ENV_PUERTO_BACK  -> puerto del host para el back  (test 8082, prod 8085)
+#   ENV_PUERTO_FRONT -> puerto del host para el front (test 5172, prod 5175)
 services: 
   vendora-back:
-    image: vendora-back:v1.0
+    image: vendora-back${ENV_SUFIJO:-}:v1.0
     build: 
       context: ./servicio
-    container_name: vendora-servicios
+    container_name: vendora-servicios${ENV_SUFIJO:-}
     environment: 
       DC_SERVER_PORT: ${ENV_SERVER_PORT}
       DC_DB_HOST: ${ENV_DB_HOST}
@@ -17,25 +27,22 @@ services:
       DC_CORS_ORIGENES: ${ENV_CORS_ORIGENES}
       # Zona horaria de la tienda; sin esto el contenedor usa UTC y las fechas salen 6 h adelantadas
       TZ: America/Mexico_City
-
-
-
     ports:
-      - "8085:8080"
+      - "${ENV_PUERTO_BACK:-8085}:8080"
     networks:
       - vendora-net
 
   vendora-front:
-    image: vendora-front:v1.0
+    image: vendora-front${ENV_SUFIJO:-}:v1.0
     build:
       context: ./cliente
       args:
         # Subruta del front y del API en el Nginx compartido (sin definir: raiz y /api)
         VITE_BASE: ${ENV_FRONT_BASE:-/}
         VITE_API_URL: ${ENV_FRONT_API_URL:-/api}
-    container_name: vendora-cliente
+    container_name: vendora-cliente${ENV_SUFIJO:-}
     ports:
-      - "5175:80"
+      - "${ENV_PUERTO_FRONT:-5175}:80"
     networks:
       - vendora-net
 

@@ -2,14 +2,25 @@
 // Pendiente: pipeline declarativo disparado por webhook de GitHub
 //   - Ramas: main -> develop -> test -> prod
 //   - prod: construir imagenes, publicarlas y desplegar con docker compose en EC2
-// Las credenciales y variables de entorno se toman de Jenkins Credentials
+// Las credenciales y variables de entorno se toman de Jenkins Credentials.
+
+// El mismo Jenkinsfile sirve para los dos jobs: el job que termina en "-test" despliega test,
+// cualquier otro despliega prod. Asi el archivo no cambia entre ramas y no hay conflictos al mergear.
+def ENTORNO = env.JOB_NAME.endsWith('-test') ? 'test' : 'prod'
+
 pipeline {
     agent any
 
     environment {
-        COMPOSE_PROJECT_NAME = 'vendora'
+        // Proyecto, contenedores e imagenes separados por entorno para que test y prod no se pisen
+        COMPOSE_PROJECT_NAME = "vendora-${ENTORNO}"
         COMPOSE_FILE = 'docker-compose.yml'
-        ENV_FILE = credentials('vendora-env-prod')
+        ENV_SUFIJO = "-${ENTORNO}"
+        // Puertos del host: test termina en 2 y prod en 5
+        ENV_PUERTO_BACK = "${ENTORNO == 'test' ? '8082' : '8085'}"
+        ENV_PUERTO_FRONT = "${ENTORNO == 'test' ? '5172' : '5175'}"
+        // Credencial por entorno: vendora-env-test o vendora-env-prod
+        ENV_FILE = credentials("vendora-env-${ENTORNO}")
     }
 
     stages {
