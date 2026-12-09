@@ -1,9 +1,4 @@
 # docker-compose de Vendora
-# Pendiente: definir los servicios
-#   - mysql    : MySQL 8.4 con volumen persistente
-#   - servicio : backend Spring Boot (rutas bajo /api)
-#   - cliente  : frontend React servido por Nginx
-# Las variables sensibles se leen de un archivo .env (no versionado).
 services: 
   vendora-back:
     image: vendora-back:v1.0
