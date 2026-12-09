@@ -29,6 +29,10 @@ services:
     image: vendora-front:v1.0
     build:
       context: ./cliente
+      args:
+        # Subruta del front y del API en el Nginx compartido (sin definir: raiz y /api)
+        VITE_BASE: ${ENV_FRONT_BASE:-/}
+        VITE_API_URL: ${ENV_FRONT_API_URL:-/api}
     container_name: vendora-cliente
     ports:
       - "5175:80"

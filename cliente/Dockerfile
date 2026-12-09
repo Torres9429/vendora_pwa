@@ -12,6 +12,12 @@ RUN npm ci
 
 COPY . .
 
+# Subruta donde se publica el front y ruta del API en el Nginx compartido
+ARG VITE_BASE=/
+ARG VITE_API_URL=/api
+ENV VITE_BASE=$VITE_BASE
+ENV VITE_API_URL=$VITE_API_URL
+
 RUN npm run build
 
 
