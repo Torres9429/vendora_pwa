@@ -34,10 +34,12 @@ function serviceWorker(apiBase: string): Plugin {
 }
 
 // En desarrollo /api se redirige al backend (por defecto el del docker compose en :8085).
-// En produccion Nginx sirve el front y /api bajo el mismo dominio.
+// En produccion el Nginx compartido sirve el front en una subruta (VITE_BASE, ej. /vendora-front/)
+// y el API en otra (VITE_API_URL, ej. /vendora-back/api). Ambas se fijan al construir la imagen.
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
   return {
+    base: env.VITE_BASE || '/',
     devtools: {
       // Remove this `apply` property to enable devtools for build as well
       apply: 'serve',
