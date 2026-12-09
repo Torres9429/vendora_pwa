@@ -10,7 +10,7 @@ pipeline {
     environment {
         COMPOSE_PROJECT_NAME = 'vendora'
         COMPOSE_FILE = 'docker-compose.yml'
-        ENV_FILE = credentials('vendora-env-prod')
+        ENV_FILE = credentials('vendora-env')
     }
 
     stages {
