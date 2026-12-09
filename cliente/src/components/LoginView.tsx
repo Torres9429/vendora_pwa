@@ -66,18 +66,6 @@ export function LoginView() {
   return (
     <div className="min-h-screen bg-surface flex flex-col items-center justify-center gap-4 p-6">
       <div className="w-full max-w-md bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden">
-        <div className="bg-primary text-on-primary p-6 flex items-center gap-3 border-b border-primary-container">
-          <div className="w-10 h-10 rounded bg-accent text-on-accent flex items-center justify-center shrink-0">
-            <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
-              storefront
-            </span>
-          </div>
-          <div>
-            <h1 className="font-headline text-headline-sm text-on-primary leading-tight">Vendora</h1>
-            <p className="font-label text-label-sm text-on-primary-container">Acceso al sistema</p>
-          </div>
-        </div>
-
         {modo === 'cargando' ? (
           <p className="p-6 font-body text-body-md text-on-surface-variant">Cargando…</p>
         ) : (
